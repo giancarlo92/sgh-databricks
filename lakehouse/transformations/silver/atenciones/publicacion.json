@@ -1,0 +1,28 @@
+{
+  "module": "atenciones",
+  "control_path": "/Volumes/bronze/atenciones/ingesta/docker",
+  "lotes_view": "atenciones_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "diagnosis_rank.sql",
+    "diagnosis_type.sql",
+    "encounter_diagnosis.sql",
+    "encounter_files.sql",
+    "encounter_procedure.sql",
+    "encounter_refraction_detail.sql",
+    "encounter_status.sql",
+    "medical_order_detail.sql",
+    "medication_route.sql",
+    "prescription_detail.sql",
+    "prescription_status.sql",
+    "historial.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": [
+    "silver.configuracion.clinical_specialties",
+    "silver.configuracion.clinical_offices",
+    "silver.configuracion.cie10_catalog"
+  ]
+}

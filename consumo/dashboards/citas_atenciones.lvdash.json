@@ -1,0 +1,2580 @@
+{
+  "datasets": [
+    {
+      "name": "ds_ag_especialidades",
+      "displayName": "Agenda · por especialidad",
+      "queryLines": [
+        "-- Solo cupos anteriores al último día en que se registraron citas: los posteriores aún no se reservan.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), ultima_reserva AS (\n",
+        "  SELECT CAST(from_utc_timestamp(MAX(cita_creada_en), 'America/Lima') AS DATE) AS dia FROM gold.agendamiento_medico.fact_citas\n",
+        "), cupos AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.capacidad_medica c CROSS JOIN periodo CROSS JOIN ultima_reserva\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND c.fecha_programada < ultima_reserva.dia AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:especialidad = 'Todas' OR c.especialidad = :especialidad)\n",
+        "), principales AS (\n",
+        "  SELECT especialidad_id FROM cupos GROUP BY especialidad_id ORDER BY COUNT(*) DESC LIMIT 8\n",
+        ")\n",
+        "SELECT COALESCE(c.especialidad, 'Sin especialidad') AS especialidad,\n",
+        "       try_divide(COUNT_IF(c.es_ocupado), COUNT(*)) AS ocupacion\n",
+        "FROM cupos c JOIN principales USING (especialidad_id)\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "especialidad",
+          "keyword": "especialidad",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ag_kpis",
+      "displayName": "Agenda · indicadores",
+      "queryLines": [
+        "-- Solo cupos anteriores al último día en que se registraron citas: los posteriores aún no se reservan.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), ultima_reserva AS (\n",
+        "  SELECT CAST(from_utc_timestamp(MAX(cita_creada_en), 'America/Lima') AS DATE) AS dia FROM gold.agendamiento_medico.fact_citas\n",
+        "), cupos AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.capacidad_medica c CROSS JOIN periodo CROSS JOIN ultima_reserva\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND c.fecha_programada < ultima_reserva.dia AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:especialidad = 'Todas' OR c.especialidad = :especialidad)\n",
+        ")\n",
+        "SELECT COUNT(*) AS cupos, COUNT_IF(es_ocupado) AS ocupados, try_divide(COUNT_IF(es_ocupado), COUNT(*)) AS ocupacion,\n",
+        "       COUNT_IF(NOT es_ocupado) AS libres, COUNT_IF(es_sobreocupado) AS sobreocupados\n",
+        "FROM cupos"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "especialidad",
+          "keyword": "especialidad",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ag_profesionales",
+      "displayName": "Agenda · por profesional",
+      "queryLines": [
+        "-- Solo cupos anteriores al último día en que se registraron citas: los posteriores aún no se reservan.\n",
+        "-- Los 10 profesionales con más cupos ofrecidos.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), ultima_reserva AS (\n",
+        "  SELECT CAST(from_utc_timestamp(MAX(cita_creada_en), 'America/Lima') AS DATE) AS dia FROM gold.agendamiento_medico.fact_citas\n",
+        "), cupos AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.capacidad_medica c CROSS JOIN periodo CROSS JOIN ultima_reserva\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND c.fecha_programada < ultima_reserva.dia AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:especialidad = 'Todas' OR c.especialidad = :especialidad)\n",
+        "), principales AS (\n",
+        "  SELECT profesional_id FROM cupos GROUP BY profesional_id ORDER BY COUNT(*) DESC LIMIT 10\n",
+        ")\n",
+        "SELECT COALESCE(d.nombre, 'Sin nombre') AS profesional,\n",
+        "       CASE WHEN c.es_ocupado THEN 'Ocupados' ELSE 'Libres' END AS estado, COUNT(*) AS cupos\n",
+        "FROM cupos c JOIN principales USING (profesional_id)\n",
+        "LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = c.profesional_id\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "especialidad",
+          "keyword": "especialidad",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ag_semana",
+      "displayName": "Agenda · ocupación semanal",
+      "queryLines": [
+        "-- Solo cupos anteriores al último día en que se registraron citas: los posteriores aún no se reservan.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), ultima_reserva AS (\n",
+        "  SELECT CAST(from_utc_timestamp(MAX(cita_creada_en), 'America/Lima') AS DATE) AS dia FROM gold.agendamiento_medico.fact_citas\n",
+        "), cupos AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.capacidad_medica c CROSS JOIN periodo CROSS JOIN ultima_reserva\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND c.fecha_programada < ultima_reserva.dia AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:especialidad = 'Todas' OR c.especialidad = :especialidad)\n",
+        ")\n",
+        "SELECT CAST(date_trunc('WEEK', fecha_programada) AS DATE) AS semana,\n",
+        "       try_divide(COUNT_IF(es_ocupado), COUNT(*)) AS ocupacion\n",
+        "FROM cupos GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "especialidad",
+          "keyword": "especialidad",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_at_diagnosticos",
+      "displayName": "Atenciones · diagnósticos",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        ")\n",
+        "SELECT concat(a.codigo, ' · ', left(max(a.descripcion), 38)) AS diagnostico, COUNT(*) AS registros\n",
+        "FROM gold.atenciones.fact_actividad_clinica a CROSS JOIN periodo\n",
+        "LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = a.sede_id\n",
+        "WHERE a.es_atencion_activa AND a.tipo_actividad = 'diagnostico'\n",
+        "  AND a.fecha_operativa >= periodo.ini AND a.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "GROUP BY a.codigo\n",
+        "ORDER BY registros DESC, a.codigo\n",
+        "LIMIT 5"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_at_especialidades",
+      "displayName": "Atenciones · por especialidad",
+      "queryLines": [
+        "-- Atenciones admitidas por especialidad y su estado en la bandeja de SGH.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), atenciones AS (\n",
+        "  SELECT a.atencion_id, a.especialidad_id, a.especialidad, COALESCE(a.estado_bandeja, 'Pendiente') AS estado\n",
+        "  FROM gold.atenciones.flujo_atenciones a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = a.sede_id\n",
+        "  WHERE a.es_atencion_activa AND a.especialidad_id IS NOT NULL\n",
+        "    AND a.fecha_admision >= periodo.ini AND a.fecha_admision < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), principales AS (\n",
+        "  SELECT especialidad_id FROM atenciones GROUP BY especialidad_id\n",
+        "  ORDER BY COUNT(*) DESC, especialidad_id LIMIT 8\n",
+        ")\n",
+        "SELECT a.especialidad, a.estado, COUNT(DISTINCT a.atencion_id) AS atenciones\n",
+        "FROM atenciones a JOIN principales USING (especialidad_id)\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_at_motivos",
+      "displayName": "Atenciones · motivo de consulta",
+      "queryLines": [
+        "-- Consultas con motivo escrito en la anamnesis, por el motivo principal que clasificó ai_classify\n",
+        "-- (gold.atenciones.motivos_consulta). Cada anamnesis cuenta una vez si su encuentro tiene una atención\n",
+        "-- admitida en el rango y la sede.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), encuentros AS (\n",
+        "  SELECT DISTINCT a.encuentro_id\n",
+        "  FROM gold.atenciones.flujo_atenciones a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = a.sede_id\n",
+        "  WHERE a.es_atencion_activa\n",
+        "    AND a.fecha_admision >= periodo.ini AND a.fecha_admision < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT m.categoria AS motivo, COUNT(DISTINCT m.anamnesis_id) AS consultas\n",
+        "FROM gold.atenciones.motivos_consulta m\n",
+        "JOIN encuentros e ON e.encuentro_id = m.encuentro_id\n",
+        "WHERE m.categoria IS NOT NULL\n",
+        "GROUP BY m.categoria"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_at_procedimientos",
+      "displayName": "Atenciones · procedimientos",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        ")\n",
+        "SELECT concat(a.codigo, ' · ', left(max(a.descripcion), 38)) AS procedimiento, COUNT(*) AS registros\n",
+        "FROM gold.atenciones.fact_actividad_clinica a CROSS JOIN periodo\n",
+        "LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = a.sede_id\n",
+        "WHERE a.es_atencion_activa AND a.tipo_actividad = 'procedimiento'\n",
+        "  AND a.fecha_operativa >= periodo.ini AND a.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "GROUP BY a.codigo\n",
+        "ORDER BY registros DESC, a.codigo\n",
+        "LIMIT 5"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_at_profesionales",
+      "displayName": "Atenciones · por profesional",
+      "queryLines": [
+        "-- Participación de cada profesional en las atenciones admitidas del rango:\n",
+        "-- consulta médica, triaje y refracción. Incluye médicos, tecnólogos y demás profesiones.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), atenciones AS (\n",
+        "  SELECT a.encuentro_id\n",
+        "  FROM gold.atenciones.flujo_atenciones a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = a.sede_id\n",
+        "  WHERE a.es_atencion_activa AND a.encuentro_id IS NOT NULL\n",
+        "    AND a.fecha_admision >= periodo.ini AND a.fecha_admision < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), participacion AS (\n",
+        "  SELECT encuentro_id, rol, profesional_id AS usuario FROM gold.atenciones.participacion_encuentro\n",
+        "), conteo AS (\n",
+        "  SELECT p.usuario, p.rol, COUNT(DISTINCT p.encuentro_id) AS atenciones\n",
+        "  FROM participacion p JOIN atenciones a USING (encuentro_id)\n",
+        "  WHERE p.usuario IS NOT NULL\n",
+        "  GROUP BY ALL\n",
+        "), principales AS (\n",
+        "  SELECT usuario FROM conteo GROUP BY usuario\n",
+        "  ORDER BY SUM(atenciones) DESC, usuario LIMIT 8\n",
+        ")\n",
+        "SELECT concat(COALESCE(d.nombre, 'Sin nombre'), ' · ', COALESCE(initcap(lower(d.profesion)), 'Sin profesión')) AS profesional,\n",
+        "       c.rol, c.atenciones\n",
+        "FROM conteo c JOIN principales USING (usuario)\n",
+        "LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = c.usuario"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_citas_kpis",
+      "displayName": "Citas · indicadores",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.fact_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT COUNT_IF(es_citada) AS citados,\n",
+        "       COUNT_IF(es_citada AND es_atendida) AS atendidos,\n",
+        "       try_divide(COUNT_IF(es_citada AND es_atendida), COUNT_IF(es_citada)) AS tasa_atencion,\n",
+        "       COUNT_IF(es_citada AND es_cancelada) AS canceladas,\n",
+        "       COUNT_IF(es_citada AND es_reprogramada) AS reprogramadas\n",
+        "FROM citas"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_citas_perdidas",
+      "displayName": "Citas · perdidas por día",
+      "queryLines": [
+        "-- Suma de todas las citas canceladas y reprogramadas de cada día de la semana dentro del rango.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.fact_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT element_at(array('1 Lun', '2 Mar', '3 Mié', '4 Jue', '5 Vie', '6 Sáb', '7 Dom'), weekday(fecha_programada) + 1) AS dia, 'Canceladas' AS tipo, COUNT_IF(es_cancelada) AS citas\n",
+        "FROM citas WHERE es_citada GROUP BY ALL\n",
+        "UNION ALL\n",
+        "SELECT element_at(array('1 Lun', '2 Mar', '3 Mié', '4 Jue', '5 Vie', '6 Sáb', '7 Dom'), weekday(fecha_programada) + 1), 'Reprogramadas', COUNT_IF(es_reprogramada)\n",
+        "FROM citas WHERE es_citada GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_citas_semana",
+      "displayName": "Citas · citados vs. atendidos",
+      "queryLines": [
+        "-- Semanas que empiezan el lunes, recortadas al rango elegido.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.*\n",
+        "  FROM gold.agendamiento_medico.fact_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), semanas AS (\n",
+        "  SELECT GREATEST(CAST(date_trunc('WEEK', c.fecha_programada) AS DATE), periodo.ini) AS semana,\n",
+        "         c.es_citada, c.es_atendida\n",
+        "  FROM citas c CROSS JOIN periodo\n",
+        ")\n",
+        "SELECT semana, serie, COUNT(*) AS citas\n",
+        "FROM semanas\n",
+        "LATERAL VIEW explode(array(\n",
+        "  CASE WHEN es_citada THEN 'Citados' END,\n",
+        "  CASE WHEN es_citada AND es_atendida THEN 'Atendidos' END)) series AS serie\n",
+        "WHERE serie IS NOT NULL\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_opt_especialidades",
+      "displayName": "Especialidades",
+      "queryLines": [
+        "SELECT 'Todas' AS especialidad UNION ALL\n",
+        "SELECT DISTINCT especialidad FROM gold.agendamiento_medico.capacidad_medica WHERE especialidad IS NOT NULL"
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "citas",
+      "displayName": "Citas",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_citas",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Citas** · Citas por fecha programada dentro del rango.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_citados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "fields": [
+                    {
+                      "name": "citados",
+                      "expression": "`citados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "citados",
+                  "displayName": "Citados",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citados"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_atendidos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "fields": [
+                    {
+                      "name": "atendidos",
+                      "expression": "`atendidos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "atendidos",
+                  "displayName": "Atendidos",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Atendidos"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_tasa",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "fields": [
+                    {
+                      "name": "tasa_atencion",
+                      "expression": "`tasa_atencion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "tasa_atencion",
+                  "displayName": "De atención",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "De atención",
+                "showDescription": true,
+                "description": "Atendidos sobre citados"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_canceladas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "fields": [
+                    {
+                      "name": "canceladas",
+                      "expression": "`canceladas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "canceladas",
+                  "displayName": "Canceladas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Canceladas"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_reprogramadas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "fields": [
+                    {
+                      "name": "reprogramadas",
+                      "expression": "`reprogramadas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "reprogramadas",
+                  "displayName": "Reprogramadas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Reprogramadas"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_citas_semana",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_semana",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "serie",
+                      "expression": "`serie`"
+                    },
+                    {
+                      "name": "citas",
+                      "expression": "`citas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "citas",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Citas"
+                },
+                "color": {
+                  "fieldName": "serie",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Serie"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citados vs. atendidos",
+                "showDescription": true,
+                "description": "Citas por semana de la fecha programada"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_citas_perdidas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_perdidas",
+                  "fields": [
+                    {
+                      "name": "dia",
+                      "expression": "`dia`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "citas",
+                      "expression": "`citas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "dia",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "citas",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Citas"
+                },
+                "color": {
+                  "fieldName": "tipo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Tipo"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citas perdidas por día",
+                "showDescription": true,
+                "description": "Canceladas y reprogramadas de cada día de la semana en el rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "agenda",
+      "displayName": "Agenda",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_agenda",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Agenda** · Uso de los cupos de los bloques de horario. Los cupos cuentan hasta el día anterior a la última cita registrada.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_especialidad",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_especialidades",
+                  "fields": [
+                    {
+                      "name": "especialidad",
+                      "expression": "`especialidad`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_especialidades_especialidad",
+                "query": {
+                  "datasetName": "ds_ag_especialidades",
+                  "parameters": [
+                    {
+                      "name": "especialidad",
+                      "keyword": "especialidad"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_kpis_especialidad",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "parameters": [
+                    {
+                      "name": "especialidad",
+                      "keyword": "especialidad"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_profesionales_especialidad",
+                "query": {
+                  "datasetName": "ds_ag_profesionales",
+                  "parameters": [
+                    {
+                      "name": "especialidad",
+                      "keyword": "especialidad"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_semana_especialidad",
+                "query": {
+                  "datasetName": "ds_ag_semana",
+                  "parameters": [
+                    {
+                      "name": "especialidad",
+                      "keyword": "especialidad"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "especialidad",
+                    "displayName": "Especialidad",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "especialidad",
+                    "queryName": "param_ds_ag_especialidades_especialidad"
+                  },
+                  {
+                    "parameterName": "especialidad",
+                    "queryName": "param_ds_ag_kpis_especialidad"
+                  },
+                  {
+                    "parameterName": "especialidad",
+                    "queryName": "param_ds_ag_profesionales_especialidad"
+                  },
+                  {
+                    "parameterName": "especialidad",
+                    "queryName": "param_ds_ag_semana_especialidad"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Especialidad"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_ag_cupos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "fields": [
+                    {
+                      "name": "cupos",
+                      "expression": "`cupos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "cupos",
+                  "displayName": "Cupos ofrecidos",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cupos ofrecidos"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_ag_ocupados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "fields": [
+                    {
+                      "name": "ocupados",
+                      "expression": "`ocupados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ocupados",
+                  "displayName": "Cupos ocupados",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cupos ocupados"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_ag_libres",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "fields": [
+                    {
+                      "name": "libres",
+                      "expression": "`libres`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "libres",
+                  "displayName": "Cupos libres",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cupos libres"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_ag_ocupacion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "fields": [
+                    {
+                      "name": "ocupacion",
+                      "expression": "`ocupacion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ocupacion",
+                  "displayName": "Ocupación",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ocupación"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_ag_sobre",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "fields": [
+                    {
+                      "name": "sobreocupados",
+                      "expression": "`sobreocupados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sobreocupados",
+                  "displayName": "Sobrecupos",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sobrecupos"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_ag_profesionales",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_profesionales",
+                  "fields": [
+                    {
+                      "name": "profesional",
+                      "expression": "`profesional`"
+                    },
+                    {
+                      "name": "estado",
+                      "expression": "`estado`"
+                    },
+                    {
+                      "name": "cupos",
+                      "expression": "`cupos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "cupos",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cupos"
+                },
+                "y": {
+                  "fieldName": "profesional",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "estado",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Estado"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cupos por profesional",
+                "showDescription": true,
+                "description": "Los 10 profesionales con más cupos"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_ag_especialidades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_especialidades",
+                  "fields": [
+                    {
+                      "name": "especialidad",
+                      "expression": "`especialidad`"
+                    },
+                    {
+                      "name": "ocupacion",
+                      "expression": "`ocupacion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "ocupacion",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Ocupación",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "especialidad",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ocupación por especialidad",
+                "showDescription": true,
+                "description": "Cupos ocupados sobre cupos ofrecidos"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_ag_semana",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ag_semana",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "ocupacion",
+                      "expression": "`ocupacion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "ocupacion",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Ocupación",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ocupación por semana",
+                "showDescription": true,
+                "description": "Porcentaje de cupos ocupados"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "atenciones",
+      "displayName": "Atenciones",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_atenciones",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Atenciones** · Atenciones admitidas por fecha de admisión. En SGH solo la consulta oftalmológica general se cierra como atendida.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "g_at_profesionales",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_at_profesionales",
+                  "fields": [
+                    {
+                      "name": "profesional",
+                      "expression": "`profesional`"
+                    },
+                    {
+                      "name": "rol",
+                      "expression": "`rol`"
+                    },
+                    {
+                      "name": "atenciones",
+                      "expression": "`atenciones`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "atenciones",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Atenciones"
+                },
+                "y": {
+                  "fieldName": "profesional",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "rol",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Rol"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Atenciones por profesional",
+                "showDescription": true,
+                "description": "Atenciones en las que participó, por rol"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_at_especialidades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_at_especialidades",
+                  "fields": [
+                    {
+                      "name": "especialidad",
+                      "expression": "`especialidad`"
+                    },
+                    {
+                      "name": "estado",
+                      "expression": "`estado`"
+                    },
+                    {
+                      "name": "atenciones",
+                      "expression": "`atenciones`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "atenciones",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Atenciones"
+                },
+                "y": {
+                  "fieldName": "especialidad",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "estado",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Estado"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Atenciones por especialidad",
+                "showDescription": true,
+                "description": "Atenciones por estado en la bandeja"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_at_diagnosticos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_at_diagnosticos",
+                  "fields": [
+                    {
+                      "name": "diagnostico",
+                      "expression": "`diagnostico`"
+                    },
+                    {
+                      "name": "registros",
+                      "expression": "`registros`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "registros",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Registros"
+                },
+                "y": {
+                  "fieldName": "diagnostico",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "mark": {
+                "size": 4
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Diagnósticos",
+                "showDescription": true,
+                "description": "Top 5 del periodo"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_at_procedimientos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_at_procedimientos",
+                  "fields": [
+                    {
+                      "name": "procedimiento",
+                      "expression": "`procedimiento`"
+                    },
+                    {
+                      "name": "registros",
+                      "expression": "`registros`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "registros",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Registros"
+                },
+                "y": {
+                  "fieldName": "procedimiento",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "mark": {
+                "size": 4
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Procedimientos",
+                "showDescription": true,
+                "description": "Top 5 del periodo"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 8,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_at_motivos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_at_motivos",
+                  "fields": [
+                    {
+                      "name": "motivo",
+                      "expression": "`motivo`"
+                    },
+                    {
+                      "name": "consultas",
+                      "expression": "`consultas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "consultas",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Consultas"
+                },
+                "y": {
+                  "fieldName": "motivo",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "¿Por qué consultan los pacientes?",
+                "showDescription": true,
+                "description": "Motivo principal de la consulta según lo que escribió el médico, clasificado con IA"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_fechas",
+            "queries": [
+              {
+                "name": "param_ds_ag_especialidades_fechas",
+                "query": {
+                  "datasetName": "ds_ag_especialidades",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_profesionales_fechas",
+                "query": {
+                  "datasetName": "ds_ag_profesionales",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_semana_fechas",
+                "query": {
+                  "datasetName": "ds_ag_semana",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_diagnosticos_fechas",
+                "query": {
+                  "datasetName": "ds_at_diagnosticos",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_especialidades_fechas",
+                "query": {
+                  "datasetName": "ds_at_especialidades",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_motivos_fechas",
+                "query": {
+                  "datasetName": "ds_at_motivos",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_procedimientos_fechas",
+                "query": {
+                  "datasetName": "ds_at_procedimientos",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_profesionales_fechas",
+                "query": {
+                  "datasetName": "ds_at_profesionales",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_perdidas_fechas",
+                "query": {
+                  "datasetName": "ds_citas_perdidas",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_semana_fechas",
+                "query": {
+                  "datasetName": "ds_citas_semana",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ag_especialidades_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ag_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ag_profesionales_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ag_semana_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_at_diagnosticos_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_at_especialidades_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_at_motivos_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_at_procedimientos_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_at_profesionales_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_citas_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_citas_perdidas_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_citas_semana_fechas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_especialidades_sede",
+                "query": {
+                  "datasetName": "ds_ag_especialidades",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_kpis_sede",
+                "query": {
+                  "datasetName": "ds_ag_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_profesionales_sede",
+                "query": {
+                  "datasetName": "ds_ag_profesionales",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ag_semana_sede",
+                "query": {
+                  "datasetName": "ds_ag_semana",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_diagnosticos_sede",
+                "query": {
+                  "datasetName": "ds_at_diagnosticos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_especialidades_sede",
+                "query": {
+                  "datasetName": "ds_at_especialidades",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_motivos_sede",
+                "query": {
+                  "datasetName": "ds_at_motivos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_procedimientos_sede",
+                "query": {
+                  "datasetName": "ds_at_procedimientos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_at_profesionales_sede",
+                "query": {
+                  "datasetName": "ds_at_profesionales",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_kpis_sede",
+                "query": {
+                  "datasetName": "ds_citas_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_perdidas_sede",
+                "query": {
+                  "datasetName": "ds_citas_perdidas",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_semana_sede",
+                "query": {
+                  "datasetName": "ds_citas_semana",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ag_especialidades_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ag_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ag_profesionales_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ag_semana_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_at_diagnosticos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_at_especialidades_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_at_motivos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_at_procedimientos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_at_profesionales_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_citas_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_citas_perdidas_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_citas_semana_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

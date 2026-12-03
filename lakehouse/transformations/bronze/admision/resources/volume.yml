@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_admision:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: admision
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Admisión de SGH

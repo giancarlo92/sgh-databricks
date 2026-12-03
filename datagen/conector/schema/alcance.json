@@ -1,0 +1,853 @@
+{
+  "admision": {
+    "conector": "admision",
+    "sql": "admission.sql",
+    "tablas": [
+      {
+        "tabla": "affiliations",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "country",
+        "claves": [
+          "country_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "departments",
+        "claves": [
+          "department_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "district",
+        "claves": [
+          "district_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "document_type",
+        "claves": [
+          "document_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "ethnicity",
+        "claves": [
+          "ethnicity_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "instruction_level",
+        "claves": [
+          "education_level_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "language",
+        "claves": [
+          "language_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "marital_status",
+        "claves": [
+          "marital_status_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "occupation",
+        "claves": [
+          "occupation_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "province",
+        "claves": [
+          "province_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "religion",
+        "claves": [
+          "religion_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "sex",
+        "claves": [
+          "sex_id"
+        ],
+        "modo": "full"
+      }
+    ]
+  },
+  "agendamiento_medico": {
+    "conector": "agendamiento_medico",
+    "sql": "scheduling.sql",
+    "tablas": [
+      {
+        "tabla": "appointment_reschedules",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "appointment_status",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "appointments",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "physician_schedule_blocks",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "recurring_fixed_holidays",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "specific_year_holidays",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      }
+    ]
+  },
+  "atenciones": {
+    "conector": "atenciones",
+    "sql": "atenciones.sql",
+    "contrato": {
+      "module": "atenciones",
+      "folder": "atenciones",
+      "title": "Atenciones",
+      "volume": "bronze_ingress_atenciones"
+    },
+    "tablas": [
+      {
+        "tabla": "clinical_attention",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "clinical_encounter",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "diagnosis_rank",
+        "claves": [
+          "diagnosis_rank_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "diagnosis_type",
+        "claves": [
+          "diagnosis_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "encounter_anamnesis",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "encounter_diagnosis",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "encounter_exam",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "encounter_files",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "encounter_procedure",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "encounter_refraction",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "encounter_refraction_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "encounter_status",
+        "claves": [
+          "encounter_status_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "encounter_triage",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "medical_order",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "medical_order_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "medication_route",
+        "claves": [
+          "medication_route_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "prescription",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "prescription_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "prescription_status",
+        "claves": [
+          "prescription_status_id"
+        ],
+        "modo": "full"
+      }
+    ]
+  },
+  "centro_quirurgico": {
+    "conector": "cirugia",
+    "sql": "cirugia.sql",
+    "contrato": {
+      "module": "cirugia",
+      "folder": "centro_quirurgico",
+      "title": "Centro Quirúrgico",
+      "volume": "bronze_ingress_cirugia"
+    },
+    "tablas": [
+      {
+        "tabla": "anesthesia_type",
+        "claves": [
+          "anesthesia_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "operating_room",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_destination",
+        "claves": [
+          "surgery_destination_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_monitoring_type",
+        "claves": [
+          "monitoring_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_record",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "surgery_record_eye",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_record_eye_diagnosis",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_record_eye_procedure",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_record_team",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_schedule",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "surgery_schedule_eye",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_schedule_eye_procedure",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_shift",
+        "claves": [
+          "surgery_shift_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_suspension",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "surgery_suspension_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_suspension_group",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_suspension_reason",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_team_role",
+        "claves": [
+          "surgery_team_role_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "surgery_type",
+        "claves": [
+          "surgery_type_id"
+        ],
+        "modo": "full"
+      }
+    ]
+  },
+  "configuracion": {
+    "conector": "configuracion",
+    "sql": "configuracion.sql",
+    "contrato": {
+      "module": "configuracion",
+      "folder": "configuracion",
+      "title": "Configuración",
+      "volume": "bronze_ingress_configuracion"
+    },
+    "tablas": [
+      {
+        "tabla": "branch",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "cie10_catalog",
+        "claves": [
+          "code"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "cie10_clinical_ophthalmological",
+        "claves": [
+          "code"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "clinical_departments",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "clinical_offices",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "clinical_shifts",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "clinical_specialties",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "cost_center",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "financing_source_rates",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "financing_sources",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "procedure_catalog",
+        "claves": [
+          "code"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "product_plan",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "service_catalog",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "service_catalog_product_plan",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      }
+    ]
+  },
+  "economia": {
+    "conector": "economia",
+    "sql": "economy.sql",
+    "tablas": [
+      {
+        "tabla": "cash_in_out",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta",
+        "antes": "cash_outflows"
+      },
+      {
+        "tabla": "cash_in_out_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta",
+        "antes": "cash_outflows_detail"
+      },
+      {
+        "tabla": "cash_register",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "cash_register_management",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "cash_in_out_concept",
+        "claves": [
+          "id"
+        ],
+        "modo": "full",
+        "antes": "exit_concepts"
+      },
+      {
+        "tabla": "payment_plan_installments",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "payment_status_type",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "payment_type",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "payment_voucher",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "payment_voucher_cancellation",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "payment_voucher_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "payment_voucher_payment",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "voucher_status_type",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "voucher_type",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "credit_note",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      }
+    ]
+  },
+  "farmacia": {
+    "conector": "farmacia",
+    "sql": "farmacia.sql",
+    "contrato": {
+      "module": "farmacia",
+      "folder": "farmacia",
+      "title": "Farmacia",
+      "volume": "bronze_ingress_farmacia"
+    },
+    "tablas": [
+      {
+        "tabla": "frame_contract",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "frame_contract_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_dispensation_pre_sale",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_dispensation_pre_sale_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_dispensation_prescription_type",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_dispensation_sale",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_dispensation_sale_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_dispensation_sale_status",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_dispensation_sale_type",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_product",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_product_plan",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_product_type",
+        "claves": [
+          "product_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_warehouse",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_warehouse_concept_type",
+        "claves": [
+          "concept_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_warehouse_document_type",
+        "claves": [
+          "document_type_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "pharmacy_warehouse_movement",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_warehouse_movement_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_warehouse_stock",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      },
+      {
+        "tabla": "pharmacy_warehouse_stock_detail",
+        "claves": [
+          "id"
+        ],
+        "modo": "delta"
+      }
+    ]
+  },
+  "personal": {
+    "conector": "personal",
+    "sql": "personal.sql",
+    "contrato": {
+      "module": "personal",
+      "folder": "personal",
+      "title": "Personal",
+      "volume": "bronze_ingress_personal"
+    },
+    "tablas": [
+      {
+        "tabla": "profession",
+        "claves": [
+          "profession_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "professional_college",
+        "claves": [
+          "college_id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "roles",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "user_clinical_specialties",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      },
+      {
+        "tabla": "user_details",
+        "claves": [
+          "id"
+        ],
+        "modo": "full"
+      }
+    ]
+  }
+}

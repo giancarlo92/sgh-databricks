@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    seguridad:
+      name: SGH - Seguridad
+      description: >-
+        Crea la tabla de roles y las funciones de máscara de gold.seguridad y da acceso de lectura a Gold. Debe correr
+        antes del pipeline de Gold. No tiene horario: se ejecuta a demanda o como paso de SGH - Carga completa.
+      max_concurrent_runs: 1
+      tags:
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: seguridad
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/seguridad.sql

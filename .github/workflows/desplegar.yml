@@ -1,0 +1,47 @@
+# Al entrar un cambio a main: despliega. No carga datos.
+# Con el botón Run workflow (o gh workflow run desplegar.yml -f cargar=true) también hace la carga completa.
+name: Desplegar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      cargar:
+        description: Hacer también la carga completa
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: desplegar
+  cancel-in-progress: false
+jobs:
+  desplegar:
+    # SGH_LISTO lo pone scripts/configurar_github.py: sin las claves guardadas, no intenta desplegar.
+    if: github.ref == 'refs/heads/main' && vars.SGH_LISTO == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Datos sensibles
+        if: ${{ !github.event.repository.private }} # Un repositorio privado sí puede tener direcciones propias.
+        run: python scripts/revisar_sensible.py
+      - name: Pruebas del conector
+        run: python -m unittest discover -s tests
+        env:
+          PYTHONPATH: datagen/conector
+      - uses: databricks/setup-cli@1bca69a5e7bb003a1e8185ee32366bf05d3acbad # v1.30.0
+        with:
+          version: 1.16.1
+      - name: Desplegar
+        run: |
+          if [ "$PROPIA" = "si" ]; then echo "$DATABRICKS_HOST" | sed 's#https://##' > ~/.sgh-cuentas-propias; fi
+          python scripts/desplegar.py $CARGAR
+        env:
+          PROPIA: ${{ vars.SGH_CUENTA_PROPIA }}
+          CARGAR: ${{ inputs.cargar && '--cargar' || '' }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}

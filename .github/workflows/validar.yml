@@ -1,0 +1,38 @@
+# Cada pull request: pruebas, revisión de datos sensibles y, si el cambio viene de este repositorio, validación del despliegue.
+# Un pull request de una copia ajena (fork) no recibe secretos: ahí solo corren las dos primeras.
+name: Validar
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Datos sensibles
+        if: ${{ !github.event.repository.private }} # Un repositorio privado sí puede tener direcciones propias.
+        run: python scripts/revisar_sensible.py
+      - name: Pruebas del conector
+        run: python -m unittest discover -s tests
+        env:
+          PYTHONPATH: datagen/conector
+      - name: Pronósticos, tableros y despliegue compilan
+        run: python -m compileall -q consumo datagen lakehouse scripts
+      - uses: databricks/setup-cli@1bca69a5e7bb003a1e8185ee32366bf05d3acbad # v1.30.0
+        if: github.event.pull_request.head.repo.full_name == github.repository && vars.SGH_LISTO == 'si'
+        with:
+          version: 1.16.1
+      - name: Validar el despliegue
+        if: github.event.pull_request.head.repo.full_name == github.repository && vars.SGH_LISTO == 'si'
+        run: |
+          if [ "$PROPIA" = "si" ]; then echo "$DATABRICKS_HOST" | sed 's#https://##' > ~/.sgh-cuentas-propias; fi
+          python scripts/desplegar.py --validar
+        env:
+          PROPIA: ${{ vars.SGH_CUENTA_PROPIA }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}

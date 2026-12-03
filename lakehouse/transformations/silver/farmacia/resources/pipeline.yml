@@ -1,0 +1,36 @@
+resources:
+  pipelines:
+    silver_farmacia:
+      name: SGH - silver.farmacia
+      catalog: silver
+      schema: farmacia
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+        sgh.silver.control_path: /Volumes/bronze/farmacia/ingesta/docker
+      libraries:
+        - file:
+            path: ../sql/lotes.sql
+        - file:
+            path: ../sql/calidad.sql
+        - file:
+            path: ../sql/frame_contract.sql
+        - file:
+            path: ../sql/pharmacy_dispensation_pre_sale.sql
+        - file:
+            path: ../sql/pharmacy_dispensation_sale.sql
+        - file:
+            path: ../sql/pharmacy_dispensation_sale_detail.sql
+        - file:
+            path: ../sql/pharmacy_product.sql
+        - file:
+            path: ../sql/pharmacy_product_plan.sql
+        - file:
+            path: ../sql/pharmacy_warehouse.sql
+        - file:
+            path: ../sql/pharmacy_warehouse_movement.sql
+        - file:
+            path: ../sql/pharmacy_warehouse_movement_detail.sql

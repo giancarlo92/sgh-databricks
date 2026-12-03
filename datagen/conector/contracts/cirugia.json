@@ -1,0 +1,316 @@
+{
+  "module": "cirugia",
+  "folder": "centro_quirurgico",
+  "title": "Centro Quirúrgico",
+  "volume": "bronze_ingress_cirugia",
+  "tables": [
+    {
+      "table": "anesthesia_type",
+      "keys": [
+        "anesthesia_type_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "anesthesia_type_id",
+        "anesthesia_type_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "operating_room",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "branch_id",
+        "code",
+        "name",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_destination",
+      "keys": [
+        "surgery_destination_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "surgery_destination_id",
+        "surgery_destination_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_monitoring_type",
+      "keys": [
+        "monitoring_type_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "monitoring_type_id",
+        "monitoring_type_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_record",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "surgery_record_number",
+        "surgery_schedule_id",
+        "surgery_date",
+        "start_time",
+        "end_time",
+        "operating_room_id",
+        "anesthesia_type_id",
+        "surgery_destination_id",
+        "is_reoperation",
+        "safe_surgery_checked",
+        "surgical_procedure",
+        "complications",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_record_eye",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "surgery_record_id",
+        "eye",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_record_eye_diagnosis",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "surgery_record_eye_id",
+        "diagnosis_code",
+        "item",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_record_eye_procedure",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "surgery_record_eye_id",
+        "service_catalog_id",
+        "item",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_record_team",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "surgery_record_id",
+        "surgery_team_role_id",
+        "user_id",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_schedule",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "appointment_id",
+        "account_number",
+        "affiliation_id",
+        "branch_id",
+        "anesthesia_type_id",
+        "surgery_type_id",
+        "monitoring_type_id",
+        "operating_room_id",
+        "surgery_shift_id",
+        "surgeon_id",
+        "observations",
+        "surgery_status_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_schedule_eye",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "surgery_schedule_id",
+        "eye",
+        "diagnosis_code",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_schedule_eye_procedure",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "surgery_schedule_eye_id",
+        "service_catalog_id",
+        "item",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_shift",
+      "keys": [
+        "surgery_shift_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "surgery_shift_id",
+        "surgery_shift_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_suspension",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "surgery_schedule_id",
+        "indicated_by",
+        "observations",
+        "suspended_at",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "suspension_number"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_suspension_detail",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "suspension_id",
+        "suspension_reason_id",
+        "group_id"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_suspension_group",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "position",
+        "is_active"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_suspension_reason",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "group_id",
+        "name",
+        "position",
+        "is_active"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_team_role",
+      "keys": [
+        "surgery_team_role_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "surgery_team_role_id",
+        "surgery_team_role_name",
+        "is_required",
+        "position"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "surgery_type",
+      "keys": [
+        "surgery_type_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "surgery_type_id",
+        "surgery_type_name"
+      ],
+      "decimalColumns": []
+    }
+  ]
+}

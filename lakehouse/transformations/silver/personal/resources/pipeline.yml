@@ -1,0 +1,22 @@
+resources:
+  pipelines:
+    silver_personal:
+      name: SGH - silver.personal
+      catalog: silver
+      schema: personal
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+        sgh.silver.control_path: /Volumes/bronze/personal/ingesta/docker
+      libraries:
+        - file:
+            path: ../sql/lotes.sql
+        - file:
+            path: ../sql/calidad.sql
+        - file:
+            path: ../sql/user_clinical_specialties.sql
+        - file:
+            path: ../sql/user_details.sql

@@ -1,0 +1,8 @@
+# Claves e inventario de recibos del módulo. Los usan el bundle del módulo y el del proyecto completo.
+variables:
+  claves_atenciones:
+    description: Claves de origen por tabla
+    default: '{"clinical_attention":["id"],"clinical_encounter":["id"],"encounter_triage":["id"],"encounter_anamnesis":["id"],"encounter_exam":["id"],"encounter_diagnosis":["id"],"encounter_procedure":["id"],"encounter_refraction":["id"],"encounter_refraction_detail":["id"],"encounter_files":["id"],"medical_order":["id"],"medical_order_detail":["id"],"prescription":["id"],"prescription_detail":["id"],"prescription_status":["prescription_status_id"],"diagnosis_rank":["diagnosis_rank_id"],"diagnosis_type":["diagnosis_type_id"],"encounter_status":["encounter_status_id"],"medication_route":["medication_route_id"]}'
+  recibos_atenciones:
+    description: Inventario completo de recibos anteriores; los recibos actuales solo traen las tablas migradas
+    default: '[]'

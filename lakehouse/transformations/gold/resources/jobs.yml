@@ -1,0 +1,96 @@
+resources:
+  jobs:
+    metricas:
+      name: SGH - Métricas gold
+      description: >-
+        Publica las 14 vistas métricas de Gold desde metric_views/*.sql, una tarea por módulo. Se ejecuta a demanda
+        cuando cambia una definición, después de que el pipeline de Gold publicó sus fuentes.
+      max_concurrent_runs: 1
+      tags:
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: admision
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/admision.sql
+        - task_key: agenda
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/agenda.sql
+        - task_key: atenciones
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/atenciones.sql
+        - task_key: cirugia
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/cirugia.sql
+        - task_key: economia
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/economia.sql
+        - task_key: eventos
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/eventos.sql
+        - task_key: farmacia
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/farmacia.sql
+        - task_key: personal
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../metric_views/personal.sql
+
+    motivos:
+      name: SGH - Motivos de consulta
+      description: >-
+        Clasifica, extrae y anonimiza con AI Functions el motivo de consulta de la anamnesis en
+        gold.atenciones.motivos_consulta. Solo llama a la IA con los textos que aún no tienen clasificación, como máximo
+        max_textos por corrida. Necesita la máscara de SGH - Seguridad. No tiene horario: se ejecuta a demanda o como paso
+        de SGH - Carga completa.
+      max_concurrent_runs: 1
+      tags:
+        sgh_project: sgh-databricks
+      # Se cambia al ejecutar: Run now with different parameters.
+      parameters:
+        - {name: max_textos, default: "1000"}
+      tasks:
+        - task_key: motivos
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../ia/motivos_consulta.sql
+
+    verificacion:
+      name: SGH - Verificación gold
+      description: >-
+        Comprueba Gold publicado: las 103 pruebas de verification.sql, las 64 medidas de las vistas métricas y las
+        consultas de inicio/ y reportes/ con valores de muestra. Falla si algo falla. Se ejecuta a demanda.
+      max_concurrent_runs: 1
+      tags:
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: comprobaciones
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../verification.sql
+        - task_key: metricas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../verificar_metricas.sql
+        - task_key: consultas
+          notebook_task:
+            notebook_path: ../notebooks/verificar_consultas.py
+            base_parameters:
+              gold_dir: ${var.raiz_gold}

@@ -1,0 +1,18 @@
+{
+  "module": "farmacia",
+  "control_path": "/Volumes/bronze/farmacia/ingesta/docker",
+  "lotes_view": "farmacia_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "pharmacy_dispensation_sale_status.sql",
+    "pharmacy_product_type.sql",
+    "pharmacy_warehouse_concept_type.sql",
+    "pharmacy_warehouse_document_type.sql",
+    "historial_ventas.sql",
+    "stock_por_corte.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

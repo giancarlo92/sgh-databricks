@@ -1,0 +1,100 @@
+{
+  "module": "personal",
+  "folder": "personal",
+  "title": "Personal",
+  "volume": "bronze_ingress_personal",
+  "tables": [
+    {
+      "table": "profession",
+      "keys": [
+        "profession_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "profession_id",
+        "profession_name",
+        "college_id"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "professional_college",
+      "keys": [
+        "college_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "college_id",
+        "college_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "roles",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "description",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "user_clinical_specialties",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "user_id",
+        "clinical_specialty_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "user_details",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "last_name",
+        "phone",
+        "rol_id",
+        "birthdate",
+        "profession_id",
+        "updated_at",
+        "is_active",
+        "cmp",
+        "rne",
+        "college_id",
+        "document_type_id",
+        "document",
+        "birth_date",
+        "department_id",
+        "province_id",
+        "district_id",
+        "address",
+        "signature_name",
+        "sex_id"
+      ],
+      "decimalColumns": []
+    }
+  ]
+}

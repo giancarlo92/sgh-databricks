@@ -1,0 +1,15 @@
+{
+  "module": "personal",
+  "control_path": "/Volumes/bronze/personal/ingesta/docker",
+  "lotes_view": "personal_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "profession.sql",
+    "professional_college.sql",
+    "roles.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

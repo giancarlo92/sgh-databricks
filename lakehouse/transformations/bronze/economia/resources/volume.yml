@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_economia:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: economia
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Economía de SGH

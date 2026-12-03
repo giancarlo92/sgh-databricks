@@ -1,0 +1,23 @@
+{
+  "module": "centro_quirurgico",
+  "control_path": "/Volumes/bronze/centro_quirurgico/ingesta/docker",
+  "lotes_view": "cirugia_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "surgery_record_eye.sql",
+    "surgery_record_eye_diagnosis.sql",
+    "surgery_record_eye_procedure.sql",
+    "surgery_record_team.sql",
+    "surgery_schedule_eye.sql",
+    "surgery_schedule_eye_procedure.sql",
+    "surgery_suspension_detail.sql",
+    "surgery_suspension_group.sql",
+    "surgery_suspension_reason.sql",
+    "surgery_team_role.sql",
+    "alertas_suspension.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

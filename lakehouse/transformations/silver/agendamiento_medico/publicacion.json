@@ -1,0 +1,15 @@
+{
+  "module": "agendamiento_medico",
+  "control_path": "/Volumes/bronze/agendamiento_medico/ingesta/docker/agendamiento_medico",
+  "lotes_view": "agenda_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "appointment_status.sql",
+    "recurring_fixed_holidays.sql",
+    "specific_year_holidays.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

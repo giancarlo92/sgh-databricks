@@ -1,0 +1,31 @@
+resources:
+  jobs:
+    pronosticos:
+      name: SGH - Pronósticos
+      description: >-
+        Torneo de modelos con meses reales y pronóstico de los próximos 3 meses de atenciones, citas, recaudación y ventas de farmacia
+        a partir de Gold. No tiene horario: se ejecuta a demanda o como último paso de SGH - Carga completa.
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: tablas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/tablas.sql
+        - task_key: pronosticar
+          depends_on:
+            - task_key: tablas
+          notebook_task:
+            notebook_path: ../notebooks/pronosticos.py
+            base_parameters:
+              sql_dir: ${var.raiz_predicciones}/sql
+              meses: "3"
+              experimento: /Users/${workspace.current_user.userName}/sgh-pronosticos
+              # Solo si una parte de la historia es generada: primer día real y último día generado. Vacío = toda cuenta.
+              real_desde: ""
+              generada_hasta: ""
+              # Prueba pequeña: una serie, por ejemplo "Atenciones|Todas". Vacío = todas y se publica.
+              solo: ""

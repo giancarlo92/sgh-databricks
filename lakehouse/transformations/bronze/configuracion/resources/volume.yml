@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_configuracion:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: configuracion
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Configuración de SGH

@@ -1,0 +1,33 @@
+resources:
+  jobs:
+    publicar_admision:
+      name: SGH - Publicar silver.admision
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      queue:
+        enabled: true
+      tags:
+        sgh_project: sgh-databricks
+        sgh_module: admision
+      tasks:
+        - task_key: verificar_origen
+          notebook_task:
+            notebook_path: ../../_shared/notebooks/materializar.py
+            base_parameters:
+              manifiesto_path: ${var.raiz_silver}/admision/publicacion.json
+              fase: verificar
+        - task_key: actualizar_cdc
+          depends_on:
+            - task_key: verificar_origen
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver_admision.id}
+            full_refresh: false
+        - task_key: publicar_delta
+          depends_on:
+            - task_key: actualizar_cdc
+          notebook_task:
+            notebook_path: ../../_shared/notebooks/materializar.py
+            base_parameters:
+              manifiesto_path: ${var.raiz_silver}/admision/publicacion.json
+              fase: publicar
+              lote_verificado: "{{tasks.verificar_origen.values.ingest_run_id}}"

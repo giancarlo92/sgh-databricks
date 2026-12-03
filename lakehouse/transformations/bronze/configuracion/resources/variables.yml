@@ -1,0 +1,8 @@
+# Claves e inventario de recibos del módulo. Los usan el bundle del módulo y el del proyecto completo.
+variables:
+  claves_configuracion:
+    description: Claves de origen por tabla
+    default: '{"branch":["id"],"clinical_departments":["id"],"clinical_specialties":["id"],"clinical_offices":["id"],"clinical_shifts":["id"],"financing_sources":["id"],"financing_source_rates":["id"],"product_plan":["id"],"service_catalog":["id"],"service_catalog_product_plan":["id"],"cie10_catalog":["code"],"cie10_clinical_ophthalmological":["code"],"procedure_catalog":["code"],"cost_center":["id"]}'
+  recibos_configuracion:
+    description: Inventario completo de recibos anteriores; los recibos actuales solo traen las tablas migradas
+    default: '[]'

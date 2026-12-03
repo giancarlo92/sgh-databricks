@@ -1,0 +1,16 @@
+{
+  "module": "economia",
+  "control_path": "/Volumes/bronze/economia/ingesta/docker",
+  "lotes_view": "economia_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "cash_in_out_concept.sql",
+    "payment_voucher_cancellation.sql",
+    "voucher_type.sql",
+    "conciliacion.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

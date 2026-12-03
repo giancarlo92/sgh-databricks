@@ -1,0 +1,188 @@
+# SGH Databricks · un solo despliegue para todo el proyecto.
+# Dos destinos: sintetico (datos inventados, para cualquier persona) y base (la base de SGH, solo en las cuentas propias).
+# scripts/desplegar.py elige el destino según la cuenta.
+# No lleva la dirección de Databricks: usa la cuenta de tu perfil (databricks bundle deploy -p <perfil>) o de las variables
+# DATABRICKS_HOST y DATABRICKS_TOKEN. Se despliega con scripts/desplegar.py, que crea los
+# catálogos y los grupos, y se detiene si la cuenta ya tiene SGH con otra fuente. Guía: docs/desplegar.md
+bundle:
+  name: sgh-databricks
+  engine: direct
+
+include:
+  - lakehouse/transformations/bronze/*/resources/*.yml
+  - lakehouse/transformations/silver/*/resources/*.yml
+  - lakehouse/transformations/gold/resources/*.yml
+  - lakehouse/transformations/eventos/resources/*.yml
+  - lakehouse/gobierno/resources/*.yml
+  - lakehouse/predicciones/resources/*.yml
+  - lakehouse/orquestacion/resources/*.yml
+  - consumo/resources/*.yml
+
+sync:
+  exclude:
+    - docs/**
+    - tests/**
+    - consumo/dashboards/*.py
+    - consumo/sql/**
+
+
+    - datagen/conector/postgres/**
+    - datagen/conector/docker/**
+
+variables:
+  raiz_bronze:
+    default: ${workspace.file_path}/lakehouse/transformations/bronze
+  raiz_silver:
+    default: ${workspace.file_path}/lakehouse/transformations/silver
+  raiz_gold:
+    default: ${workspace.file_path}/lakehouse/transformations/gold
+  raiz_eventos:
+    default: ${workspace.file_path}/lakehouse/transformations/eventos
+  raiz_predicciones:
+    default: ${workspace.file_path}/lakehouse/predicciones
+  warehouse_id:
+    description: SQL warehouse. Free Edition trae uno con este nombre
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  meses:
+    description: Meses de historia inventada. Solo cuenta en la primera carga
+    default: "3"
+  corte:
+    description: Día hasta el que llegan los datos inventados (AAAA-MM-DD). Vacío = hoy
+    default: ""
+  bronce_configuracion:
+    default: ${resources.jobs.cargar_configuracion.id}
+  bronce_personal:
+    default: ${resources.jobs.cargar_personal.id}
+  bronce_admision:
+    default: ${resources.jobs.cargar_admision.id}
+  bronce_agendamiento_medico:
+    default: ${resources.jobs.cargar_agenda.id}
+  bronce_atenciones:
+    default: ${resources.jobs.cargar_atenciones.id}
+  bronce_centro_quirurgico:
+    default: ${resources.jobs.cargar_cirugia.id}
+  bronce_economia:
+    default: ${resources.jobs.cargar_economia.id}
+  bronce_farmacia:
+    default: ${resources.jobs.cargar_farmacia.id}
+  silver_configuracion:
+    default: ${resources.jobs.publicar_configuracion.id}
+  silver_personal:
+    default: ${resources.jobs.publicar_personal.id}
+  silver_admision:
+    default: ${resources.jobs.publicar_admision.id}
+  silver_agendamiento_medico:
+    default: ${resources.jobs.publicar_agendamiento_medico.id}
+  silver_atenciones:
+    default: ${resources.jobs.publicar_atenciones.id}
+  silver_centro_quirurgico:
+    default: ${resources.jobs.publicar_centro_quirurgico.id}
+  silver_economia:
+    default: ${resources.jobs.publicar_economia.id}
+  silver_farmacia:
+    default: ${resources.jobs.publicar_farmacia.id}
+  pipeline_eventos:
+    default: ${resources.pipelines.eventos.id}
+  seguridad:
+    default: ${resources.jobs.seguridad.id}
+  pipeline_gold:
+    default: ${resources.pipelines.sgh_gold.id}
+  pronosticos:
+    default: ${resources.jobs.pronosticos.id}
+  motivos:
+    default: ${resources.jobs.motivos.id}
+
+targets:
+  # Los datos llegan de la base por el conector de la base. Es lo que ya dicen los jobs: no cambia nada.
+  base: {}
+
+  sintetico:
+    default: true
+    resources:
+      jobs:
+        cargar_configuracion:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_personal:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_admision:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_agenda:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_atenciones:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_cirugia:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_economia:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        cargar_farmacia:
+          tasks:
+            - task_key: solicitar_lotes
+              notebook_task:
+                base_parameters:
+                  fuente: sintetica
+                  directorio_conector: ${workspace.file_path}/datagen/conector
+                  meses: ${var.meses}
+                  corte: ${var.corte}
+        # Aquí no hay historia de otra fuente: el torneo de modelos usa toda la serie.
+        pronosticos:
+          tasks:
+            - task_key: pronosticar
+              notebook_task:
+                base_parameters:
+                  real_desde: ""
+                  generada_hasta: ""
+
+# El candado: sin scripts/desplegar.py no se despliega.
+experimental:
+  scripts:
+    predeploy: python scripts/desplegar.py --exigir

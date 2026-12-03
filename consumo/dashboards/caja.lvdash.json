@@ -1,0 +1,2083 @@
+{
+  "datasets": [
+    {
+      "name": "ds_caj_anulaciones",
+      "displayName": "Cajeros · últimas anulaciones",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede) AND (:cajero = 'Todos' OR COALESCE(d.nombre, 'Sin cajero') = :cajero)\n",
+        ")\n",
+        "SELECT m.fecha_operativa AS fecha, m.referencia_documento AS comprobante,\n",
+        "       COALESCE(v.comprador, '') AS paciente,\n",
+        "       m.cajero, m.importe_anulado AS importe\n",
+        "FROM mov m LEFT JOIN gold.economia.dim_comprobante v ON v.comprobante_id = m.comprobante_id\n",
+        "WHERE m.tipo_movimiento = 'anulacion'\n",
+        "ORDER BY m.operacion_en DESC LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "cajero",
+          "keyword": "cajero",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_caj_cajeros",
+      "displayName": "Cajeros · cobros por cajero",
+      "queryLines": [
+        "-- Nombre del medio de pago con los mismos identificadores que usa SGH.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede) AND (:cajero = 'Todos' OR COALESCE(d.nombre, 'Sin cajero') = :cajero)\n",
+        ")\n",
+        "SELECT cajero, CASE medio.medio_pago_id WHEN 1 THEN 'Efectivo' WHEN 2 THEN 'Tarjeta' WHEN 3 THEN 'Transferencia' WHEN 4 THEN 'Yape/Plin' ELSE 'Sin tipo' END AS medio_pago, SUM(medio.importe) AS importe\n",
+        "FROM mov LATERAL VIEW explode(medios_pago) desglose AS medio\n",
+        "WHERE tipo_movimiento IN ('cobro_comprobante', 'cobro_cuota') GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "cajero",
+          "keyword": "cajero",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_caj_cuadre",
+      "displayName": "Cajeros · cuadre",
+      "queryLines": [
+        "-- Cuadre del Arqueo: lo que suma en positivo y lo que resta en negativo.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede) AND (:cajero = 'Todos' OR COALESCE(d.nombre, 'Sin cajero') = :cajero)\n",
+        "), totales AS (\n",
+        "  SELECT COALESCE(SUM(importe_cobrado), 0) AS cobros, COALESCE(SUM(importe_ingreso), 0) AS ingresos,\n",
+        "         COALESCE(SUM(importe_egreso), 0) AS egresos, COALESCE(SUM(importe_devolucion), 0) AS devoluciones\n",
+        "  FROM mov\n",
+        ")\n",
+        "SELECT stack(5,\n",
+        "  '1 Cobros', 'Suma', cobros,\n",
+        "  '2 Ingresos', 'Suma', ingresos,\n",
+        "  '3 Egresos', 'Resta', -egresos,\n",
+        "  '4 Devoluciones', 'Resta', -devoluciones,\n",
+        "  '5 Total recaudado', 'Total', cobros + ingresos - egresos - devoluciones\n",
+        ") AS (concepto, operacion, monto)\n",
+        "FROM totales"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "cajero",
+          "keyword": "cajero",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_caj_egresos",
+      "displayName": "Cajeros · egresos por concepto",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede) AND (:cajero = 'Todos' OR COALESCE(d.nombre, 'Sin cajero') = :cajero)\n",
+        "), por_concepto AS (\n",
+        "  SELECT COALESCE(c.concepto, 'Sin concepto') AS concepto, SUM(COALESCE(c.importe, m.importe_egreso)) AS importe\n",
+        "  FROM mov m\n",
+        "  LEFT JOIN gold.economia.conceptos_caja c ON c.ingreso_egreso_id = m.egreso_id\n",
+        "  WHERE m.tipo_movimiento = 'egreso'\n",
+        "  GROUP BY ALL\n",
+        ")\n",
+        "SELECT * FROM por_concepto ORDER BY importe DESC LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "cajero",
+          "keyword": "cajero",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_caj_kpis",
+      "displayName": "Cajeros · indicadores",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede) AND (:cajero = 'Todos' OR COALESCE(d.nombre, 'Sin cajero') = :cajero)\n",
+        ")\n",
+        "-- Un comprobante de S/ 0 (cortesías y similares) no es un cobro: no cuenta ni baja el promedio.\n",
+        "SELECT COUNT_IF(tipo_movimiento IN ('cobro_comprobante', 'cobro_cuota') AND importe_cobrado > 0) AS cobros,\n",
+        "       COALESCE(try_divide(SUM(importe_cobrado), COUNT_IF(tipo_movimiento IN ('cobro_comprobante', 'cobro_cuota') AND importe_cobrado > 0)), 0) AS ticket,\n",
+        "       COUNT_IF(tipo_movimiento = 'anulacion') AS anulaciones,\n",
+        "       COALESCE(SUM(importe_ingreso), 0) AS ingresos,\n",
+        "       COALESCE(SUM(importe_devolucion), 0) AS devoluciones\n",
+        "FROM mov"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "cajero",
+          "keyword": "cajero",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_opt_cajeros",
+      "displayName": "Cajeros",
+      "queryLines": [
+        "SELECT 'Todos' AS cajero UNION ALL\n",
+        "SELECT DISTINCT COALESCE(d.nombre, 'Sin cajero') FROM gold.economia.fact_movimientos_caja m\n",
+        "LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id WHERE m.es_movimiento_arqueo"
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    },
+    {
+      "name": "ds_rec_horas",
+      "displayName": "Recaudación · cobros por hora",
+      "queryLines": [
+        "-- Hora de Lima en la que se registran los cobros.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT concat(left(date_format(from_utc_timestamp(operacion_en, 'America/Lima'), 'HH:mm'), 2), ':00') AS hora, COUNT(*) AS cobros\n",
+        "FROM mov WHERE tipo_movimiento IN ('cobro_comprobante', 'cobro_cuota') AND importe_cobrado > 0 GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_rec_kpis",
+      "displayName": "Recaudación · indicadores",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT COALESCE(SUM(importe_cobrado), 0) AS recaudacion,\n",
+        "       COALESCE(SUM(importe_anulado), 0) AS anulado,\n",
+        "       COALESCE(SUM(importe_egreso), 0) AS egresos,\n",
+        "       COALESCE(SUM(importe_cobrado - importe_egreso), 0) AS neto_caja\n",
+        "FROM mov"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_rec_medios",
+      "displayName": "Recaudación · por medio de pago",
+      "queryLines": [
+        "-- Nombre del medio de pago con los mismos identificadores que usa SGH.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT CASE medio.medio_pago_id WHEN 1 THEN 'Efectivo' WHEN 2 THEN 'Tarjeta' WHEN 3 THEN 'Transferencia' WHEN 4 THEN 'Yape/Plin' ELSE 'Sin tipo' END AS medio_pago, SUM(medio.importe) AS importe\n",
+        "FROM mov LATERAL VIEW explode(medios_pago) desglose AS medio\n",
+        "WHERE tipo_movimiento IN ('cobro_comprobante', 'cobro_cuota') GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_rec_sede",
+      "displayName": "Recaudación · por sede",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), mov AS (\n",
+        "  SELECT m.*, s.nombre AS sede, COALESCE(d.nombre, 'Sin cajero') AS cajero\n",
+        "  FROM gold.economia.fact_movimientos_caja m CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = m.sede_reporte_id\n",
+        "  LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = m.cajero_id\n",
+        "  WHERE m.es_movimiento_arqueo AND m.fecha_operativa >= periodo.ini AND m.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT COALESCE(sede, 'Sin sede') AS sede, SUM(importe_cobrado) AS recaudacion\n",
+        "FROM mov WHERE tipo_movimiento IN ('cobro_comprobante', 'cobro_cuota') GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "recaudacion",
+      "displayName": "Recaudación",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_recaudacion",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Recaudación** · Mismo alcance que el Arqueo de Caja: la sede es la de la caja y la fecha, la operativa.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_recaudacion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_kpis",
+                  "fields": [
+                    {
+                      "name": "recaudacion",
+                      "expression": "`recaudacion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "recaudacion",
+                  "displayName": "Recaudación (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Recaudación (S/)",
+                "showDescription": true,
+                "description": "Total cobrado"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_anulado",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_kpis",
+                  "fields": [
+                    {
+                      "name": "anulado",
+                      "expression": "`anulado`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "anulado",
+                  "displayName": "Anulado (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Anulado (S/)",
+                "showDescription": true,
+                "description": "Lo cobrado y luego anulado"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_egresos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_kpis",
+                  "fields": [
+                    {
+                      "name": "egresos",
+                      "expression": "`egresos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "egresos",
+                  "displayName": "Egresos (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Egresos (S/)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_neto",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_kpis",
+                  "fields": [
+                    {
+                      "name": "neto_caja",
+                      "expression": "`neto_caja`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "neto_caja",
+                  "displayName": "Neto de caja (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Neto de caja (S/)",
+                "showDescription": true,
+                "description": "Cobrado menos egresos"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_rec_sede",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_sede",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    },
+                    {
+                      "name": "recaudacion",
+                      "expression": "`recaudacion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "recaudacion",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": " ",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "sede",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Sede"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Recaudación por sede",
+                "showDescription": true,
+                "description": "Cobros efectivos en soles"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_rec_medios",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_medios",
+                  "fields": [
+                    {
+                      "name": "medio_pago",
+                      "expression": "`medio_pago`"
+                    },
+                    {
+                      "name": "importe",
+                      "expression": "`importe`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "importe",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": " ",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "medio_pago",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Medio de pago"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Medios de pago",
+                "showDescription": true,
+                "description": "Importe cobrado por medio, en soles"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_rec_horas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_rec_horas",
+                  "fields": [
+                    {
+                      "name": "hora",
+                      "expression": "`hora`"
+                    },
+                    {
+                      "name": "cobros",
+                      "expression": "`cobros`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "hora",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "cobros",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cobros"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "¿A qué hora se cobra?",
+                "showDescription": true,
+                "description": "Cobros registrados por hora de Lima"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "cajeros",
+      "displayName": "Cajeros",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_cajeros",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Cajeros** · Cuadre, cobros, egresos y anulaciones por cajero.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_cajero",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_cajeros",
+                  "fields": [
+                    {
+                      "name": "cajero",
+                      "expression": "`cajero`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_anulaciones_cajero",
+                "query": {
+                  "datasetName": "ds_caj_anulaciones",
+                  "parameters": [
+                    {
+                      "name": "cajero",
+                      "keyword": "cajero"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_cajeros_cajero",
+                "query": {
+                  "datasetName": "ds_caj_cajeros",
+                  "parameters": [
+                    {
+                      "name": "cajero",
+                      "keyword": "cajero"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_cuadre_cajero",
+                "query": {
+                  "datasetName": "ds_caj_cuadre",
+                  "parameters": [
+                    {
+                      "name": "cajero",
+                      "keyword": "cajero"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_egresos_cajero",
+                "query": {
+                  "datasetName": "ds_caj_egresos",
+                  "parameters": [
+                    {
+                      "name": "cajero",
+                      "keyword": "cajero"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_kpis_cajero",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "parameters": [
+                    {
+                      "name": "cajero",
+                      "keyword": "cajero"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cajero",
+                    "displayName": "Cajero",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "cajero",
+                    "queryName": "param_ds_caj_anulaciones_cajero"
+                  },
+                  {
+                    "parameterName": "cajero",
+                    "queryName": "param_ds_caj_cajeros_cajero"
+                  },
+                  {
+                    "parameterName": "cajero",
+                    "queryName": "param_ds_caj_cuadre_cajero"
+                  },
+                  {
+                    "parameterName": "cajero",
+                    "queryName": "param_ds_caj_egresos_cajero"
+                  },
+                  {
+                    "parameterName": "cajero",
+                    "queryName": "param_ds_caj_kpis_cajero"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cajero"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_caj_cobros",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "fields": [
+                    {
+                      "name": "cobros",
+                      "expression": "`cobros`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "cobros",
+                  "displayName": "Cobros registrados",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cobros registrados",
+                "showDescription": true,
+                "description": "Sin comprobantes de S/ 0"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_caj_ticket",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "fields": [
+                    {
+                      "name": "ticket",
+                      "expression": "`ticket`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ticket",
+                  "displayName": "Cobro promedio (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cobro promedio (S/)"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_caj_anulaciones",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "fields": [
+                    {
+                      "name": "anulaciones",
+                      "expression": "`anulaciones`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "anulaciones",
+                  "displayName": "Anulaciones",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Anulaciones"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_caj_ingresos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "fields": [
+                    {
+                      "name": "ingresos",
+                      "expression": "`ingresos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ingresos",
+                  "displayName": "Ingresos de caja (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ingresos de caja (S/)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_caj_devoluciones",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "fields": [
+                    {
+                      "name": "devoluciones",
+                      "expression": "`devoluciones`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "devoluciones",
+                  "displayName": "Devoluciones (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Devoluciones (S/)"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_caj_cuadre",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_cuadre",
+                  "fields": [
+                    {
+                      "name": "concepto",
+                      "expression": "`concepto`"
+                    },
+                    {
+                      "name": "operacion",
+                      "expression": "`operacion`"
+                    },
+                    {
+                      "name": "monto",
+                      "expression": "`monto`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "monto",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Soles",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "concepto",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "operacion",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Operación"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cuadre de caja",
+                "showDescription": true,
+                "description": "Cobros e ingresos suman; egresos y devoluciones restan"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_caj_cajeros",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_cajeros",
+                  "fields": [
+                    {
+                      "name": "cajero",
+                      "expression": "`cajero`"
+                    },
+                    {
+                      "name": "medio_pago",
+                      "expression": "`medio_pago`"
+                    },
+                    {
+                      "name": "importe",
+                      "expression": "`importe`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "importe",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Soles",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "cajero",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "medio_pago",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Medio de pago"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cobros por cajero",
+                "showDescription": true,
+                "description": "Importe cobrado según el medio de pago"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_caj_egresos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_egresos",
+                  "fields": [
+                    {
+                      "name": "concepto",
+                      "expression": "`concepto`"
+                    },
+                    {
+                      "name": "importe",
+                      "expression": "`importe`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "importe",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Soles",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "concepto",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Egresos por concepto",
+                "showDescription": true,
+                "description": "Los 10 conceptos con más gasto"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t_caj_anulaciones",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_caj_anulaciones",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "comprobante",
+                      "expression": "`comprobante`"
+                    },
+                    {
+                      "name": "paciente",
+                      "expression": "`paciente`"
+                    },
+                    {
+                      "name": "cajero",
+                      "expression": "`cajero`"
+                    },
+                    {
+                      "name": "importe",
+                      "expression": "`importe`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Fecha"
+                  },
+                  {
+                    "fieldName": "comprobante",
+                    "displayName": "Comprobante"
+                  },
+                  {
+                    "fieldName": "paciente",
+                    "displayName": "Paciente"
+                  },
+                  {
+                    "fieldName": "cajero",
+                    "displayName": "Cajero"
+                  },
+                  {
+                    "fieldName": "importe",
+                    "displayName": "Importe"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Últimas 10 anulaciones"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_fechas",
+            "queries": [
+              {
+                "name": "param_ds_caj_anulaciones_fechas",
+                "query": {
+                  "datasetName": "ds_caj_anulaciones",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_cajeros_fechas",
+                "query": {
+                  "datasetName": "ds_caj_cajeros",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_cuadre_fechas",
+                "query": {
+                  "datasetName": "ds_caj_cuadre",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_egresos_fechas",
+                "query": {
+                  "datasetName": "ds_caj_egresos",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_horas_fechas",
+                "query": {
+                  "datasetName": "ds_rec_horas",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_rec_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_medios_fechas",
+                "query": {
+                  "datasetName": "ds_rec_medios",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_sede_fechas",
+                "query": {
+                  "datasetName": "ds_rec_sede",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_caj_anulaciones_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_caj_cajeros_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_caj_cuadre_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_caj_egresos_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_caj_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_rec_horas_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_rec_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_rec_medios_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_rec_sede_fechas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_anulaciones_sede",
+                "query": {
+                  "datasetName": "ds_caj_anulaciones",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_cajeros_sede",
+                "query": {
+                  "datasetName": "ds_caj_cajeros",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_cuadre_sede",
+                "query": {
+                  "datasetName": "ds_caj_cuadre",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_egresos_sede",
+                "query": {
+                  "datasetName": "ds_caj_egresos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_caj_kpis_sede",
+                "query": {
+                  "datasetName": "ds_caj_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_horas_sede",
+                "query": {
+                  "datasetName": "ds_rec_horas",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_kpis_sede",
+                "query": {
+                  "datasetName": "ds_rec_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_medios_sede",
+                "query": {
+                  "datasetName": "ds_rec_medios",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_rec_sede_sede",
+                "query": {
+                  "datasetName": "ds_rec_sede",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_caj_anulaciones_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_caj_cajeros_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_caj_cuadre_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_caj_egresos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_caj_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_rec_horas_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_rec_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_rec_medios_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_rec_sede_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_personal:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: personal
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Personal de SGH

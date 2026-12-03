@@ -1,0 +1,2005 @@
+{
+  "datasets": [
+    {
+      "name": "ds_atenciones_confianza",
+      "displayName": "Atenciones · confianza",
+      "queryLines": [
+        "-- Confianza del pronóstico: sale del error del modelo ganador en el torneo.\n",
+        "SELECT CASE confiabilidad WHEN 'Alta' THEN '🟢 Alta' WHEN 'Media' THEN '🟡 Media' ELSE '🔴 Baja: solo lo real' END\n",
+        "         AS confianza\n",
+        "FROM gold.predicciones.evaluacion\n",
+        "WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "  AND serie = 'Atenciones' AND sede = :sede"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_atenciones_meses",
+      "displayName": "Atenciones · por mes",
+      "queryLines": [
+        "-- Meses completos: lo real. Desde el mes del corte: lo real del mes y lo esperado, apilados.\n",
+        "-- Con confianza Baja: solo los meses reales completos.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Atenciones' AND sede = :sede\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         COUNT_IF(tipo = 'Real') AS dias_real, COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Atenciones' AND sede = :sede AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "SELECT mes, 'Real' AS tipo, real AS valor FROM m CROSS JOIN baja\n",
+        "WHERE real > 0 AND ((dias_pron > 0 AND NOT es_baja) OR dias_real = day(last_day(mes)))\n",
+        "UNION ALL\n",
+        "SELECT mes, 'Esperado', esperado FROM m CROSS JOIN baja WHERE dias_pron > 0 AND NOT es_baja"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_atenciones_rango",
+      "displayName": "Atenciones · rango",
+      "queryLines": [
+        "-- Por mes desde el mes del corte: mínimo, esperado y máximo (el mes en curso incluye lo real).\n",
+        "-- Con confianza Baja no devuelve filas.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Atenciones' AND sede = :sede\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         SUM(IF(tipo = 'Pronóstico', minimo, 0)) AS minimo, SUM(IF(tipo = 'Pronóstico', maximo, 0)) AS maximo,\n",
+        "         COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Atenciones' AND sede = :sede AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "-- Los espacios iniciales ordenan la leyenda: Mínimo, Esperado, Máximo.\n",
+        "SELECT mes, l.nivel, real + CASE l.nivel WHEN '  Mínimo' THEN minimo WHEN ' Esperado' THEN esperado\n",
+        "                                 ELSE maximo END AS valor\n",
+        "FROM m CROSS JOIN baja CROSS JOIN (VALUES ('  Mínimo'), (' Esperado'), ('Máximo')) AS l(nivel)\n",
+        "WHERE dias_pron > 0 AND NOT es_baja"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_citas_confianza",
+      "displayName": "Citas · confianza",
+      "queryLines": [
+        "-- Confianza del pronóstico: sale del error del modelo ganador en el torneo.\n",
+        "SELECT CASE confiabilidad WHEN 'Alta' THEN '🟢 Alta' WHEN 'Media' THEN '🟡 Media' ELSE '🔴 Baja: solo lo real' END\n",
+        "         AS confianza\n",
+        "FROM gold.predicciones.evaluacion\n",
+        "WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "  AND serie = 'Citas' AND sede = :sede"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_citas_meses",
+      "displayName": "Citas · por mes",
+      "queryLines": [
+        "-- Meses completos: lo real. Desde el mes del corte: lo real del mes y lo esperado, apilados.\n",
+        "-- Con confianza Baja: solo los meses reales completos.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Citas' AND sede = :sede\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         COUNT_IF(tipo = 'Real') AS dias_real, COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Citas' AND sede = :sede AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "SELECT mes, 'Real' AS tipo, real AS valor FROM m CROSS JOIN baja\n",
+        "WHERE real > 0 AND ((dias_pron > 0 AND NOT es_baja) OR dias_real = day(last_day(mes)))\n",
+        "UNION ALL\n",
+        "SELECT mes, 'Esperado', esperado FROM m CROSS JOIN baja WHERE dias_pron > 0 AND NOT es_baja"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_citas_rango",
+      "displayName": "Citas · rango",
+      "queryLines": [
+        "-- Por mes desde el mes del corte: mínimo, esperado y máximo (el mes en curso incluye lo real).\n",
+        "-- Con confianza Baja no devuelve filas.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Citas' AND sede = :sede\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         SUM(IF(tipo = 'Pronóstico', minimo, 0)) AS minimo, SUM(IF(tipo = 'Pronóstico', maximo, 0)) AS maximo,\n",
+        "         COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Citas' AND sede = :sede AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "-- Los espacios iniciales ordenan la leyenda: Mínimo, Esperado, Máximo.\n",
+        "SELECT mes, l.nivel, real + CASE l.nivel WHEN '  Mínimo' THEN minimo WHEN ' Esperado' THEN esperado\n",
+        "                                 ELSE maximo END AS valor\n",
+        "FROM m CROSS JOIN baja CROSS JOIN (VALUES ('  Mínimo'), (' Esperado'), ('Máximo')) AS l(nivel)\n",
+        "WHERE dias_pron > 0 AND NOT es_baja"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_corte",
+      "displayName": "Fecha de corte",
+      "queryLines": [
+        "SELECT MAX(fecha_corte) AS fecha_corte FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos)"
+      ]
+    },
+    {
+      "name": "ds_importe_confianza",
+      "displayName": "Importe vendido (S/) · confianza",
+      "queryLines": [
+        "-- Confianza del pronóstico: sale del error del modelo ganador en el torneo.\n",
+        "SELECT CASE confiabilidad WHEN 'Alta' THEN '🟢 Alta' WHEN 'Media' THEN '🟡 Media' ELSE '🔴 Baja: solo lo real' END\n",
+        "         AS confianza\n",
+        "FROM gold.predicciones.evaluacion\n",
+        "WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "  AND serie = 'Importe vendido (S/)' AND sede = 'Todas'"
+      ]
+    },
+    {
+      "name": "ds_importe_meses",
+      "displayName": "Importe vendido (S/) · por mes",
+      "queryLines": [
+        "-- Meses completos: lo real. Desde el mes del corte: lo real del mes y lo esperado, apilados.\n",
+        "-- Con confianza Baja: solo los meses reales completos.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Importe vendido (S/)' AND sede = 'Todas'\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         COUNT_IF(tipo = 'Real') AS dias_real, COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Importe vendido (S/)' AND sede = 'Todas' AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "SELECT mes, 'Real' AS tipo, real AS valor FROM m CROSS JOIN baja\n",
+        "WHERE real > 0 AND ((dias_pron > 0 AND NOT es_baja) OR dias_real = day(last_day(mes)))\n",
+        "UNION ALL\n",
+        "SELECT mes, 'Esperado', esperado FROM m CROSS JOIN baja WHERE dias_pron > 0 AND NOT es_baja"
+      ]
+    },
+    {
+      "name": "ds_importe_rango",
+      "displayName": "Importe vendido (S/) · rango",
+      "queryLines": [
+        "-- Por mes desde el mes del corte: mínimo, esperado y máximo (el mes en curso incluye lo real).\n",
+        "-- Con confianza Baja no devuelve filas.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Importe vendido (S/)' AND sede = 'Todas'\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         SUM(IF(tipo = 'Pronóstico', minimo, 0)) AS minimo, SUM(IF(tipo = 'Pronóstico', maximo, 0)) AS maximo,\n",
+        "         COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Importe vendido (S/)' AND sede = 'Todas' AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "-- Los espacios iniciales ordenan la leyenda: Mínimo, Esperado, Máximo.\n",
+        "SELECT mes, l.nivel, real + CASE l.nivel WHEN '  Mínimo' THEN minimo WHEN ' Esperado' THEN esperado\n",
+        "                                 ELSE maximo END AS valor\n",
+        "FROM m CROSS JOIN baja CROSS JOIN (VALUES ('  Mínimo'), (' Esperado'), ('Máximo')) AS l(nivel)\n",
+        "WHERE dias_pron > 0 AND NOT es_baja"
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    },
+    {
+      "name": "ds_recaudacion_confianza",
+      "displayName": "Recaudación (S/) · confianza",
+      "queryLines": [
+        "-- Confianza del pronóstico: sale del error del modelo ganador en el torneo.\n",
+        "SELECT CASE confiabilidad WHEN 'Alta' THEN '🟢 Alta' WHEN 'Media' THEN '🟡 Media' ELSE '🔴 Baja: solo lo real' END\n",
+        "         AS confianza\n",
+        "FROM gold.predicciones.evaluacion\n",
+        "WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "  AND serie = 'Recaudación (S/)' AND sede = :sede"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_recaudacion_meses",
+      "displayName": "Recaudación (S/) · por mes",
+      "queryLines": [
+        "-- Meses completos: lo real. Desde el mes del corte: lo real del mes y lo esperado, apilados.\n",
+        "-- Con confianza Baja: solo los meses reales completos.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Recaudación (S/)' AND sede = :sede\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         COUNT_IF(tipo = 'Real') AS dias_real, COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Recaudación (S/)' AND sede = :sede AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "SELECT mes, 'Real' AS tipo, real AS valor FROM m CROSS JOIN baja\n",
+        "WHERE real > 0 AND ((dias_pron > 0 AND NOT es_baja) OR dias_real = day(last_day(mes)))\n",
+        "UNION ALL\n",
+        "SELECT mes, 'Esperado', esperado FROM m CROSS JOIN baja WHERE dias_pron > 0 AND NOT es_baja"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_recaudacion_rango",
+      "displayName": "Recaudación (S/) · rango",
+      "queryLines": [
+        "-- Por mes desde el mes del corte: mínimo, esperado y máximo (el mes en curso incluye lo real).\n",
+        "-- Con confianza Baja no devuelve filas.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Recaudación (S/)' AND sede = :sede\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         SUM(IF(tipo = 'Pronóstico', minimo, 0)) AS minimo, SUM(IF(tipo = 'Pronóstico', maximo, 0)) AS maximo,\n",
+        "         COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Recaudación (S/)' AND sede = :sede AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "-- Los espacios iniciales ordenan la leyenda: Mínimo, Esperado, Máximo.\n",
+        "SELECT mes, l.nivel, real + CASE l.nivel WHEN '  Mínimo' THEN minimo WHEN ' Esperado' THEN esperado\n",
+        "                                 ELSE maximo END AS valor\n",
+        "FROM m CROSS JOIN baja CROSS JOIN (VALUES ('  Mínimo'), (' Esperado'), ('Máximo')) AS l(nivel)\n",
+        "WHERE dias_pron > 0 AND NOT es_baja"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_unidades_confianza",
+      "displayName": "Unidades vendidas · confianza",
+      "queryLines": [
+        "-- Confianza del pronóstico: sale del error del modelo ganador en el torneo.\n",
+        "SELECT CASE confiabilidad WHEN 'Alta' THEN '🟢 Alta' WHEN 'Media' THEN '🟡 Media' ELSE '🔴 Baja: solo lo real' END\n",
+        "         AS confianza\n",
+        "FROM gold.predicciones.evaluacion\n",
+        "WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "  AND serie = 'Unidades vendidas' AND sede = 'Todas'"
+      ]
+    },
+    {
+      "name": "ds_unidades_meses",
+      "displayName": "Unidades vendidas · por mes",
+      "queryLines": [
+        "-- Meses completos: lo real. Desde el mes del corte: lo real del mes y lo esperado, apilados.\n",
+        "-- Con confianza Baja: solo los meses reales completos.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Unidades vendidas' AND sede = 'Todas'\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         COUNT_IF(tipo = 'Real') AS dias_real, COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Unidades vendidas' AND sede = 'Todas' AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "SELECT mes, 'Real' AS tipo, real AS valor FROM m CROSS JOIN baja\n",
+        "WHERE real > 0 AND ((dias_pron > 0 AND NOT es_baja) OR dias_real = day(last_day(mes)))\n",
+        "UNION ALL\n",
+        "SELECT mes, 'Esperado', esperado FROM m CROSS JOIN baja WHERE dias_pron > 0 AND NOT es_baja"
+      ]
+    },
+    {
+      "name": "ds_unidades_rango",
+      "displayName": "Unidades vendidas · rango",
+      "queryLines": [
+        "-- Por mes desde el mes del corte: mínimo, esperado y máximo (el mes en curso incluye lo real).\n",
+        "-- Con confianza Baja no devuelve filas.\n",
+        "WITH baja AS (\n",
+        "  SELECT COUNT_IF(confiabilidad = 'Baja') > 0 AS es_baja FROM gold.predicciones.evaluacion\n",
+        "  WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.evaluacion) AND elegido\n",
+        "    AND serie = 'Unidades vendidas' AND sede = 'Todas'\n",
+        "),\n",
+        "m AS (\n",
+        "  SELECT date_trunc('MONTH', fecha) AS mes,\n",
+        "         SUM(IF(tipo = 'Real', valor, 0)) AS real, SUM(IF(tipo = 'Pronóstico', valor, 0)) AS esperado,\n",
+        "         SUM(IF(tipo = 'Pronóstico', minimo, 0)) AS minimo, SUM(IF(tipo = 'Pronóstico', maximo, 0)) AS maximo,\n",
+        "         COUNT_IF(tipo = 'Pronóstico') AS dias_pron\n",
+        "  FROM gold.predicciones.pronosticos WHERE generado_en = (SELECT MAX(generado_en) FROM gold.predicciones.pronosticos) AND serie = 'Unidades vendidas' AND sede = 'Todas' AND tipo IN ('Real', 'Pronóstico')\n",
+        "  GROUP BY 1\n",
+        ")\n",
+        "-- Los espacios iniciales ordenan la leyenda: Mínimo, Esperado, Máximo.\n",
+        "SELECT mes, l.nivel, real + CASE l.nivel WHEN '  Mínimo' THEN minimo WHEN ' Esperado' THEN esperado\n",
+        "                                 ELSE maximo END AS valor\n",
+        "FROM m CROSS JOIN baja CROSS JOIN (VALUES ('  Mínimo'), (' Esperado'), ('Máximo')) AS l(nivel)\n",
+        "WHERE dias_pron > 0 AND NOT es_baja"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "citas",
+      "displayName": "Citas y atenciones",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "txt_citas",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Citas y atenciones\n",
+                "Lo que se espera en los próximos 3 meses. A la izquierda, en gris lo que ya pasó y en azul lo que esperamos. A la derecha, cada mes con su **mínimo**, lo **esperado** y su **máximo** probable. La **confianza** dice cuánto acertó el pronóstico al probarlo con meses pasados: 🟢 alta, 🟡 media o 🔴 baja. Con confianza baja solo se muestra lo real.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_corte_citas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_corte",
+                  "fields": [
+                    {
+                      "name": "fecha_corte",
+                      "expression": "`fecha_corte`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "fecha_corte",
+                  "displayName": "Datos hasta",
+                  "format": {
+                    "type": "date",
+                    "dateTimeFormat": "DD/MM/YYYY"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Datos hasta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_confianza_atenciones",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_atenciones_confianza",
+                  "fields": [
+                    {
+                      "name": "confianza",
+                      "expression": "`confianza`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "confianza",
+                  "displayName": "Confianza · Atenciones"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Confianza · Atenciones"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_confianza_citas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_confianza",
+                  "fields": [
+                    {
+                      "name": "confianza",
+                      "expression": "`confianza`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "confianza",
+                  "displayName": "Confianza · Citas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Confianza · Citas"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_atenciones_meses",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_atenciones_meses",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Atenciones",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "tipo",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Real",
+                        "color": "#A6ACAF"
+                      },
+                      {
+                        "value": "Esperado",
+                        "color": "#2E86C1"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Atenciones: mes a mes",
+                "showDescription": true,
+                "description": "El mes en curso suma lo real y lo que falta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_atenciones_rango",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_atenciones_rango",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "nivel",
+                      "expression": "`nivel`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Atenciones",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "nivel",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "  Mínimo",
+                        "color": "#9ECAE9"
+                      },
+                      {
+                        "value": " Esperado",
+                        "color": "#2E86C1"
+                      },
+                      {
+                        "value": "Máximo",
+                        "color": "#1B4F72"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Atenciones: entre cuánto y cuánto",
+                "showDescription": true,
+                "description": "Lo mínimo, lo esperado y lo máximo probable de cada mes"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_citas_meses",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_meses",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Citas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "tipo",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Real",
+                        "color": "#A6ACAF"
+                      },
+                      {
+                        "value": "Esperado",
+                        "color": "#2E86C1"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citas: mes a mes",
+                "showDescription": true,
+                "description": "El mes en curso suma lo real y lo que falta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_citas_rango",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_citas_rango",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "nivel",
+                      "expression": "`nivel`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Citas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "nivel",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "  Mínimo",
+                        "color": "#9ECAE9"
+                      },
+                      {
+                        "value": " Esperado",
+                        "color": "#2E86C1"
+                      },
+                      {
+                        "value": "Máximo",
+                        "color": "#1B4F72"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citas: entre cuánto y cuánto",
+                "showDescription": true,
+                "description": "Lo mínimo, lo esperado y lo máximo probable de cada mes"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 11,
+            "width": 3,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "recaudacion",
+      "displayName": "Recaudación",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "txt_recaudacion",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Recaudación\n",
+                "Cobros de caja esperados en los próximos 3 meses. A la izquierda, en gris lo que ya pasó y en azul lo que esperamos. A la derecha, cada mes con su **mínimo**, lo **esperado** y su **máximo** probable. La **confianza** dice cuánto acertó el pronóstico al probarlo con meses pasados: 🟢 alta, 🟡 media o 🔴 baja. Con confianza baja solo se muestra lo real.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_corte_recaudacion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_corte",
+                  "fields": [
+                    {
+                      "name": "fecha_corte",
+                      "expression": "`fecha_corte`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "fecha_corte",
+                  "displayName": "Datos hasta",
+                  "format": {
+                    "type": "date",
+                    "dateTimeFormat": "DD/MM/YYYY"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Datos hasta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_confianza_recaudacion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recaudacion_confianza",
+                  "fields": [
+                    {
+                      "name": "confianza",
+                      "expression": "`confianza`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "confianza",
+                  "displayName": "Confianza · Recaudación"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Confianza · Recaudación"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_recaudacion_meses",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recaudacion_meses",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Recaudación (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "tipo",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Real",
+                        "color": "#A6ACAF"
+                      },
+                      {
+                        "value": "Esperado",
+                        "color": "#2E86C1"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Recaudación (S/): mes a mes",
+                "showDescription": true,
+                "description": "El mes en curso suma lo real y lo que falta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_recaudacion_rango",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_recaudacion_rango",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "nivel",
+                      "expression": "`nivel`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Recaudación (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "nivel",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "  Mínimo",
+                        "color": "#9ECAE9"
+                      },
+                      {
+                        "value": " Esperado",
+                        "color": "#2E86C1"
+                      },
+                      {
+                        "value": "Máximo",
+                        "color": "#1B4F72"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Recaudación (S/): entre cuánto y cuánto",
+                "showDescription": true,
+                "description": "Lo mínimo, lo esperado y lo máximo probable de cada mes"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "farmacia",
+      "displayName": "Farmacia",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "txt_farmacia",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Farmacia\n",
+                "Ventas esperadas en los próximos 3 meses, de todas las sedes. A la izquierda, en gris lo que ya pasó y en azul lo que esperamos. A la derecha, cada mes con su **mínimo**, lo **esperado** y su **máximo** probable. La **confianza** dice cuánto acertó el pronóstico al probarlo con meses pasados: 🟢 alta, 🟡 media o 🔴 baja. Con confianza baja solo se muestra lo real.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_corte_farmacia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_corte",
+                  "fields": [
+                    {
+                      "name": "fecha_corte",
+                      "expression": "`fecha_corte`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "fecha_corte",
+                  "displayName": "Datos hasta",
+                  "format": {
+                    "type": "date",
+                    "dateTimeFormat": "DD/MM/YYYY"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Datos hasta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_confianza_unidades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_unidades_confianza",
+                  "fields": [
+                    {
+                      "name": "confianza",
+                      "expression": "`confianza`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "confianza",
+                  "displayName": "Confianza · Unidades"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Confianza · Unidades"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_confianza_importe",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_importe_confianza",
+                  "fields": [
+                    {
+                      "name": "confianza",
+                      "expression": "`confianza`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "confianza",
+                  "displayName": "Confianza · Importe"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Confianza · Importe"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_unidades_meses",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_unidades_meses",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades vendidas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "tipo",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Real",
+                        "color": "#A6ACAF"
+                      },
+                      {
+                        "value": "Esperado",
+                        "color": "#2E86C1"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unidades vendidas: mes a mes",
+                "showDescription": true,
+                "description": "El mes en curso suma lo real y lo que falta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_unidades_rango",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_unidades_rango",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "nivel",
+                      "expression": "`nivel`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades vendidas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "nivel",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "  Mínimo",
+                        "color": "#9ECAE9"
+                      },
+                      {
+                        "value": " Esperado",
+                        "color": "#2E86C1"
+                      },
+                      {
+                        "value": "Máximo",
+                        "color": "#1B4F72"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unidades vendidas: entre cuánto y cuánto",
+                "showDescription": true,
+                "description": "Lo mínimo, lo esperado y lo máximo probable de cada mes"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_importe_meses",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_importe_meses",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Importe vendido (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "tipo",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Real",
+                        "color": "#A6ACAF"
+                      },
+                      {
+                        "value": "Esperado",
+                        "color": "#2E86C1"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Importe vendido (S/): mes a mes",
+                "showDescription": true,
+                "description": "El mes en curso suma lo real y lo que falta"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_importe_rango",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_importe_rango",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "nivel",
+                      "expression": "`nivel`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Importe vendido (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "nivel",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "  Mínimo",
+                        "color": "#9ECAE9"
+                      },
+                      {
+                        "value": " Esperado",
+                        "color": "#2E86C1"
+                      },
+                      {
+                        "value": "Máximo",
+                        "color": "#1B4F72"
+                      }
+                    ]
+                  },
+                  "displayName": " "
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Importe vendido (S/): entre cuánto y cuánto",
+                "showDescription": true,
+                "description": "Lo mínimo, lo esperado y lo máximo probable de cada mes"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 11,
+            "width": 3,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_atenciones_confianza_sede",
+                "query": {
+                  "datasetName": "ds_atenciones_confianza",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_atenciones_meses_sede",
+                "query": {
+                  "datasetName": "ds_atenciones_meses",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_atenciones_rango_sede",
+                "query": {
+                  "datasetName": "ds_atenciones_rango",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_confianza_sede",
+                "query": {
+                  "datasetName": "ds_citas_confianza",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_meses_sede",
+                "query": {
+                  "datasetName": "ds_citas_meses",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_citas_rango_sede",
+                "query": {
+                  "datasetName": "ds_citas_rango",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_recaudacion_confianza_sede",
+                "query": {
+                  "datasetName": "ds_recaudacion_confianza",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_recaudacion_meses_sede",
+                "query": {
+                  "datasetName": "ds_recaudacion_meses",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_recaudacion_rango_sede",
+                "query": {
+                  "datasetName": "ds_recaudacion_rango",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_atenciones_confianza_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_atenciones_meses_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_atenciones_rango_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_citas_confianza_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_citas_meses_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_citas_rango_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_recaudacion_confianza_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_recaudacion_meses_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_recaudacion_rango_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

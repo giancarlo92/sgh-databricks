@@ -1,0 +1,937 @@
+{
+  "module": "centro_quirurgico",
+  "pipeline_prefix": "cirugia",
+  "title": "Centro Quirúrgico",
+  "bronze_folder": "centro_quirurgico",
+  "volume": "ingesta",
+  "controls": "docker",
+  "receipt_bundle": "cirugia",
+  "legacy_receipt_tables": [],
+  "tables": [
+    {
+      "name": "surgery_schedule",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "delta",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "appointment_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "account_number",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "affiliation_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "branch_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "anesthesia_type_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_type_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "monitoring_type_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "operating_room_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_shift_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgeon_id",
+          "STRING",
+          "uuid",
+          true
+        ],
+        [
+          "observations",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "surgery_status_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_schedule_eye",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_schedule_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "eye",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "diagnosis_code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_schedule_eye_procedure",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_schedule_eye_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "service_catalog_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "item",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_record",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "delta",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_record_number",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "surgery_schedule_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_date",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "start_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "end_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "operating_room_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "anesthesia_type_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_destination_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "is_reoperation",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "safe_surgery_checked",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "surgical_procedure",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "complications",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_record_eye",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_record_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "eye",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_record_eye_diagnosis",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_record_eye_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "diagnosis_code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "item",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_record_eye_procedure",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_record_eye_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "service_catalog_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "item",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_record_team",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_record_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_team_role_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "user_id",
+          "STRING",
+          "uuid",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_suspension",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "delta",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_schedule_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "indicated_by",
+          "STRING",
+          "uuid",
+          true
+        ],
+        [
+          "observations",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "suspended_at",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "suspension_number",
+          "STRING",
+          "text",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_suspension_detail",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "suspension_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "suspension_reason_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "group_id",
+          "SMALLINT",
+          "cast",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_suspension_group",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "position",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_suspension_reason",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "group_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "position",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "anesthesia_type",
+      "publish": false,
+      "keys": [
+        "anesthesia_type_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "anesthesia_type_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "anesthesia_type_name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "operating_room",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "branch_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "code",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "branch_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "surgery_destination",
+      "publish": false,
+      "keys": [
+        "surgery_destination_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "surgery_destination_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_destination_name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_monitoring_type",
+      "publish": false,
+      "keys": [
+        "monitoring_type_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "monitoring_type_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "monitoring_type_name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_shift",
+      "publish": false,
+      "keys": [
+        "surgery_shift_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "surgery_shift_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_shift_name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_team_role",
+      "keys": [
+        "surgery_team_role_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "surgery_team_role_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_team_role_name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_required",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "position",
+          "SMALLINT",
+          "cast",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "surgery_type",
+      "publish": false,
+      "keys": [
+        "surgery_type_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "surgery_type_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "surgery_type_name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    }
+  ]
+}

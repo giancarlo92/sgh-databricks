@@ -1,0 +1,76 @@
+# Permisos por rol: los grupos del workspace los crea y sincroniza el job SGH - Seguridad (lakehouse/gobierno) a partir
+# de gold.seguridad.usuarios. El administrador es el dueño de los dashboards y ve todos.
+# Sin credenciales incrustadas, cada persona consulta con su usuario y le aplican sus máscaras.
+resources:
+  dashboards:
+    sgh_reportes:
+      display_name: SGH · Reportes
+      file_path: ../dashboards/reportes.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_clinico, level: CAN_READ}
+        - {group_name: sgh_caja_farmacia, level: CAN_READ}
+    sgh_citas_atenciones:
+      display_name: SGH · Citas y atenciones
+      file_path: ../dashboards/citas_atenciones.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_clinico, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}
+    sgh_ausencias:
+      display_name: SGH · Ausencias
+      file_path: ../dashboards/ausencias.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_clinico, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}
+    sgh_pacientes_cirugias:
+      display_name: SGH · Pacientes y cirugías
+      file_path: ../dashboards/pacientes_cirugias.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_clinico, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}
+    sgh_caja:
+      display_name: SGH · Caja y recaudación
+      file_path: ../dashboards/caja.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_caja_farmacia, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}
+    sgh_farmacia:
+      display_name: SGH · Farmacia
+      file_path: ../dashboards/farmacia.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_caja_farmacia, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}
+    sgh_eventos:
+      display_name: SGH · Eventos en vivo
+      file_path: ../dashboards/eventos.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_clinico, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}
+    sgh_pronosticos:
+      display_name: SGH · Pronósticos
+      file_path: ../dashboards/pronosticos.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      permissions:
+        - {group_name: sgh_gerencia, level: CAN_READ}
+        - {group_name: sgh_analista, level: CAN_READ}

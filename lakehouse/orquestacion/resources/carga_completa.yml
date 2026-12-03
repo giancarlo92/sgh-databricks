@@ -1,0 +1,117 @@
+resources:
+  jobs:
+    carga_completa:
+      name: SGH - Carga completa
+      description: >-
+        Carga manual de todas las tablas: ingesta de los ocho módulos de Bronze, publicación de
+        los ocho de Silver, eventos del simulador, roles y máscaras, actualización de Gold, pronósticos y motivos de consulta con AI Functions, uno tras otro. No tiene horario; se ejecuta a demanda.
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: bronce_configuracion
+          run_job_task:
+            job_id: ${var.bronce_configuracion}
+        - task_key: bronce_personal
+          depends_on:
+            - task_key: bronce_configuracion
+          run_job_task:
+            job_id: ${var.bronce_personal}
+        - task_key: bronce_admision
+          depends_on:
+            - task_key: bronce_personal
+          run_job_task:
+            job_id: ${var.bronce_admision}
+        - task_key: bronce_agendamiento_medico
+          depends_on:
+            - task_key: bronce_admision
+          run_job_task:
+            job_id: ${var.bronce_agendamiento_medico}
+        - task_key: bronce_atenciones
+          depends_on:
+            - task_key: bronce_agendamiento_medico
+          run_job_task:
+            job_id: ${var.bronce_atenciones}
+        - task_key: bronce_centro_quirurgico
+          depends_on:
+            - task_key: bronce_atenciones
+          run_job_task:
+            job_id: ${var.bronce_centro_quirurgico}
+        - task_key: bronce_economia
+          depends_on:
+            - task_key: bronce_centro_quirurgico
+          run_job_task:
+            job_id: ${var.bronce_economia}
+        - task_key: bronce_farmacia
+          depends_on:
+            - task_key: bronce_economia
+          run_job_task:
+            job_id: ${var.bronce_farmacia}
+        - task_key: silver_configuracion
+          depends_on:
+            - task_key: bronce_farmacia
+          run_job_task:
+            job_id: ${var.silver_configuracion}
+        - task_key: silver_personal
+          depends_on:
+            - task_key: silver_configuracion
+          run_job_task:
+            job_id: ${var.silver_personal}
+        - task_key: silver_admision
+          depends_on:
+            - task_key: silver_personal
+          run_job_task:
+            job_id: ${var.silver_admision}
+        - task_key: silver_agendamiento_medico
+          depends_on:
+            - task_key: silver_admision
+          run_job_task:
+            job_id: ${var.silver_agendamiento_medico}
+        - task_key: silver_atenciones
+          depends_on:
+            - task_key: silver_agendamiento_medico
+          run_job_task:
+            job_id: ${var.silver_atenciones}
+        - task_key: silver_centro_quirurgico
+          depends_on:
+            - task_key: silver_atenciones
+          run_job_task:
+            job_id: ${var.silver_centro_quirurgico}
+        - task_key: silver_economia
+          depends_on:
+            - task_key: silver_centro_quirurgico
+          run_job_task:
+            job_id: ${var.silver_economia}
+        - task_key: silver_farmacia
+          depends_on:
+            - task_key: silver_economia
+          run_job_task:
+            job_id: ${var.silver_farmacia}
+        - task_key: eventos
+          depends_on:
+            - task_key: silver_farmacia
+          pipeline_task:
+            pipeline_id: ${var.pipeline_eventos}
+            full_refresh: false
+        - task_key: seguridad
+          depends_on:
+            - task_key: eventos
+          run_job_task:
+            job_id: ${var.seguridad}
+        - task_key: gold
+          depends_on:
+            - task_key: seguridad
+          pipeline_task:
+            pipeline_id: ${var.pipeline_gold}
+            full_refresh: false
+        - task_key: pronosticos
+          depends_on:
+            - task_key: gold
+          run_job_task:
+            job_id: ${var.pronosticos}
+        - task_key: motivos
+          depends_on:
+            - task_key: pronosticos
+          run_job_task:
+            job_id: ${var.motivos}

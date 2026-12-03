@@ -1,0 +1,5 @@
+# Claves e inventario de recibos del módulo. Los usan el bundle del módulo y el del proyecto completo.
+variables:
+  claves_admision:
+    description: Claves de origen por tabla
+    default: '{"document_type":["document_type_id"],"country":["country_id"],"departments":["department_id"],"province":["province_id"],"district":["district_id"],"sex":["sex_id"],"marital_status":["marital_status_id"],"instruction_level":["education_level_id"],"occupation":["occupation_id"],"language":["language_id"],"ethnicity":["ethnicity_id"],"religion":["religion_id"],"affiliations":["id"]}'

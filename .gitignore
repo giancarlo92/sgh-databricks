@@ -1,0 +1,7 @@
+.databricks/
+__pycache__/
+*.py[cod]
+.venv/
+
+# Lo privado de cada persona no se sube
+interno/

@@ -1,0 +1,325 @@
+{
+  "module": "personal",
+  "title": "Personal",
+  "bronze_folder": "personal",
+  "volume": "ingesta",
+  "controls": "docker",
+  "receipt_bundle": "personal",
+  "legacy_receipt_tables": [],
+  "tables": [
+    {
+      "name": "user_details",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "STRING",
+          "uuid",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "last_name",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "phone",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "rol_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "birthdate",
+          "DATE",
+          "cast",
+          false
+        ],
+        [
+          "profession_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "cmp",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "rne",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "college_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "document_type_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "document",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "birth_date",
+          "DATE",
+          "cast",
+          false
+        ],
+        [
+          "department_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "province_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "district_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "address",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "signature_name",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "sex_id",
+          "INT",
+          "cast",
+          false
+        ]
+      ],
+      "history": [
+        "profession_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "user_clinical_specialties",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "user_id",
+          "STRING",
+          "uuid",
+          true
+        ],
+        [
+          "clinical_specialty_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "user_id",
+        "clinical_specialty_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "profession",
+      "keys": [
+        "profession_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "profession_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "profession_name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "college_id",
+          "INT",
+          "cast",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "professional_college",
+      "keys": [
+        "college_id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "college_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "college_name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "roles",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "-",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "description",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    }
+  ]
+}

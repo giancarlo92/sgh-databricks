@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_agenda:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: agendamiento_medico
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Agendamiento médico de SGH

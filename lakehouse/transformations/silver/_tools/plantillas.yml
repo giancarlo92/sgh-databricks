@@ -1,0 +1,90 @@
+# Piezas YAML que usa _tools/generate.py, con el mismo formato que plantillas.sql: cada pieza empieza
+# en su línea de plantilla y llega hasta la siguiente; una línea vacía al final indica que la pieza
+# termina en salto de línea. El marcador con puntos de lote_verificado es de Databricks y queda tal cual.
+# @plantilla databricks
+bundle:
+  name: sgh-databricks-{{prefijo}}-silver
+  engine: direct
+
+include:
+  - resources/*.yml
+
+sync:
+  paths:
+    - .
+    - ../_shared
+
+variables:
+  raiz_silver:
+    description: Carpeta de Silver en el workspace
+    default: ${workspace.file_path}
+
+targets:
+  piloto_modular:
+    default: true
+    workspace:
+      host: https://tu-cuenta.cloud.databricks.com
+
+# @plantilla job
+resources:
+  jobs:
+    publicar_{{modulo}}:
+      name: SGH - Publicar silver.{{modulo}}
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      queue:
+        enabled: true
+      tags:
+        sgh_project: sgh-databricks
+        sgh_module: {{modulo}}
+      tasks:
+{{tareas_nativas}}        - task_key: publicar_delta
+{{dependencias_publicar}}          notebook_task:
+            notebook_path: ../../_shared/notebooks/materializar.py
+            base_parameters:
+              manifiesto_path: ${var.raiz_silver}/{{modulo}}/publicacion.json
+              fase: publicar
+              lote_verificado: {{lote_verificado}}
+
+# @plantilla tareas_nativas
+        - task_key: verificar_origen
+          notebook_task:
+            notebook_path: ../../_shared/notebooks/materializar.py
+            base_parameters:
+              manifiesto_path: ${var.raiz_silver}/{{modulo}}/publicacion.json
+              fase: verificar
+        - task_key: actualizar_cdc
+          depends_on:
+            - task_key: verificar_origen
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver_{{prefijo}}.id}
+            full_refresh: false
+
+# @plantilla dependencias_publicar
+          depends_on:
+            - task_key: actualizar_cdc
+
+# @plantilla lote_verificado
+"{{tasks.verificar_origen.values.ingest_run_id}}"
+# @plantilla lote_sin_verificar
+""
+# @plantilla pipeline
+resources:
+  pipelines:
+    silver_{{prefijo}}:
+      name: SGH - silver.{{modulo}}
+      catalog: silver
+      schema: {{modulo}}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+        sgh.{{ambito}}.control_path: {{control}}
+      libraries:
+{{librerias}}
+
+# @plantilla libreria
+        - file:
+            path: ../sql/{{archivo}}

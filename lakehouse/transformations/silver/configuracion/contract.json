@@ -1,0 +1,909 @@
+{
+  "module": "configuracion",
+  "title": "Configuraciones",
+  "bronze_folder": "configuracion",
+  "volume": "ingesta",
+  "controls": "docker",
+  "receipt_bundle": "configuracion",
+  "legacy_receipt_tables": [],
+  "tables": [
+    {
+      "name": "branch",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "address",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "phone",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "phone_alt",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "email",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "city",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "region",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "country",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "letterhead_line",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "sort_order",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "name",
+        "city",
+        "region",
+        "country",
+        "is_active"
+      ]
+    },
+    {
+      "name": "clinical_departments",
+      "publish": false,
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "clinical_specialties",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "clinical_department_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "avg_attention_time",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "clinical_offices",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "clinical_specialty_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "service_catalog_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "clinical_office_group_id",
+          "INT",
+          "cast",
+          false
+        ]
+      ],
+      "history": [
+        "clinical_specialty_id",
+        "clinical_office_group_id",
+        "service_catalog_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "clinical_shifts",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "clinical_department_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "start_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "end_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "description",
+          "STRING",
+          "text",
+          false
+        ],
+        [
+          "period_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "start_time",
+        "end_time"
+      ]
+    },
+    {
+      "name": "financing_sources",
+      "publish": false,
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "financing_source_rates",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "financing_source_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "product_plan_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "financing_source_id",
+        "product_plan_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "product_plan",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "payment_type_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "voucher_type_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "payment_type_id",
+        "voucher_type_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "service_catalog",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "cost_center_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "is_surgical_procedure",
+          "BOOLEAN",
+          "cast",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "service_catalog_product_plan",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "service_catalog_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "product_plan_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "price",
+          "DECIMAL(10,2)",
+          "decimal",
+          false
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": [
+        "service_catalog_id",
+        "product_plan_id",
+        "price",
+        "is_active"
+      ]
+    },
+    {
+      "name": "cie10_catalog",
+      "keys": [
+        "code"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "description",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "description_normalized",
+          "STRING",
+          "text",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "cie10_clinical_ophthalmological",
+      "keys": [
+        "code"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "description",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "description_normalized",
+          "STRING",
+          "text",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "procedure_catalog",
+      "keys": [
+        "code"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "description",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "description_normalized",
+          "STRING",
+          "text",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "cost_center",
+      "publish": false,
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          false
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    }
+  ]
+}

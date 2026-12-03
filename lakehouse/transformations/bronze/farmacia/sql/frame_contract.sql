@@ -1,0 +1,40 @@
+-- SGH Farmacia · frame_contract
+-- Generado por datagen/conector/_tools/generar_extraccion.py con todas las columnas del origen.
+SELECT
+  `id`,
+  `branch_id`,
+  `contract_number`,
+  `issue_date`,
+  `affiliation_id`,
+  `document_type_id`,
+  `document_number`,
+  `patient_name`,
+  `patient_age`,
+  `phone`,
+  `product_plan_id`,
+  `total`,
+  `advance_payment`,
+  `height_type`,
+  `delivery_date`,
+  `delivery_time`,
+  `observations`,
+  `is_active`,
+  `created_at`,
+  `created_by`,
+  `updated_at`,
+  `updated_by`,
+  `discount`,
+  `discount_user_id`,
+  `balance`,
+  `change_type`,
+  `ingest_run_id`,
+  CAST(:batch_path AS STRING) AS _source_file,
+  current_timestamp() AS _ingested_at,
+  _rescued_data
+FROM read_files(
+  :batch_path,
+  format => 'json',
+  pathGlobFilter => '*.jsonl',
+  schema => '`id` STRING, `branch_id` STRING, `contract_number` STRING, `issue_date` STRING, `affiliation_id` STRING, `document_type_id` STRING, `document_number` STRING, `patient_name` STRING, `patient_age` STRING, `phone` STRING, `product_plan_id` STRING, `total` STRING, `advance_payment` STRING, `height_type` STRING, `delivery_date` STRING, `delivery_time` STRING, `observations` STRING, `is_active` STRING, `created_at` STRING, `created_by` STRING, `updated_at` STRING, `updated_by` STRING, `discount` STRING, `discount_user_id` STRING, `balance` STRING, `change_type` STRING, `ingest_run_id` STRING, `_rescued_data` STRING',
+  rescuedDataColumn => '_rescued_data'
+);

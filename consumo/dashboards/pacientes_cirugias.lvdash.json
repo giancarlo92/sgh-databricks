@@ -1,0 +1,1415 @@
+{
+  "datasets": [
+    {
+      "name": "ds_cir_cirujanos",
+      "displayName": "Cirugías · por cirujano",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), realizadas AS (\n",
+        "  SELECT r.*\n",
+        "  FROM gold.centro_quirurgico.cirugias_realizadas r CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = r.sede_id\n",
+        "  WHERE r.activo AND r.fecha_realizada >= periodo.ini AND r.fecha_realizada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT COALESCE(d.nombre, 'Sin nombre') AS cirujano, COUNT(*) AS cirugias\n",
+        "FROM realizadas r LEFT JOIN gold.personal.dim_profesional d ON d.profesional_id = r.cirujano_id\n",
+        "GROUP BY ALL ORDER BY cirugias DESC LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_cir_dias",
+      "displayName": "Cirugías · por día",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), realizadas AS (\n",
+        "  SELECT r.*\n",
+        "  FROM gold.centro_quirurgico.cirugias_realizadas r CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = r.sede_id\n",
+        "  WHERE r.activo AND r.fecha_realizada >= periodo.ini AND r.fecha_realizada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT element_at(array('1 Lun', '2 Mar', '3 Mié', '4 Jue', '5 Vie', '6 Sáb', '7 Dom'), weekday(fecha_realizada) + 1) AS dia, COUNT(*) AS cirugias\n",
+        "FROM realizadas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_cir_kpis",
+      "displayName": "Cirugías · indicadores",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), programadas AS (\n",
+        "  SELECT p.*\n",
+        "  FROM gold.centro_quirurgico.cirugias_programadas p CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = p.sede_id\n",
+        "  WHERE p.activo AND p.fecha_programada >= periodo.ini AND p.fecha_programada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), realizadas AS (\n",
+        "  SELECT r.*\n",
+        "  FROM gold.centro_quirurgico.cirugias_realizadas r CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = r.sede_id\n",
+        "  WHERE r.activo AND r.fecha_realizada >= periodo.ini AND r.fecha_realizada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT (SELECT COUNT(*) FROM programadas) AS programadas,\n",
+        "       (SELECT COUNT(*) FROM realizadas) AS realizadas,\n",
+        "       (SELECT COALESCE(try_divide(COUNT_IF(tiene_parte_realizado), COUNT(*)), 0) FROM programadas) AS porcentaje,\n",
+        "       (SELECT COALESCE(percentile_approx(duracion_minutos, 0.5), 0) FROM realizadas WHERE duracion_minutos > 0) AS duracion"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_cir_mes",
+      "displayName": "Cirugías · por mes",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), programadas AS (\n",
+        "  SELECT p.*\n",
+        "  FROM gold.centro_quirurgico.cirugias_programadas p CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = p.sede_id\n",
+        "  WHERE p.activo AND p.fecha_programada >= periodo.ini AND p.fecha_programada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), realizadas AS (\n",
+        "  SELECT r.*\n",
+        "  FROM gold.centro_quirurgico.cirugias_realizadas r CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = r.sede_id\n",
+        "  WHERE r.activo AND r.fecha_realizada >= periodo.ini AND r.fecha_realizada < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT trunc(fecha_programada, 'MM') AS mes, 'Programadas' AS serie, COUNT(*) AS cirugias FROM programadas GROUP BY ALL\n",
+        "UNION ALL\n",
+        "SELECT trunc(fecha_realizada, 'MM'), 'Realizadas', COUNT(*) FROM realizadas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    },
+    {
+      "name": "ds_pac_edad",
+      "displayName": "Pacientes · por edad",
+      "queryLines": [
+        "-- Altas del rango con los datos del paciente.\n",
+        "-- Edad al momento del alta. El número delante ordena los grupos.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), altas AS (\n",
+        "  SELECT a.afiliacion_id, a.fecha_alta, p.sexo, p.fecha_nacimiento\n",
+        "  FROM gold.admision.fact_altas_afiliacion a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.admision.dim_paciente p ON p.afiliacion_id = a.afiliacion_id\n",
+        "  WHERE a.fecha_alta >= periodo.ini AND a.fecha_alta < periodo.fin\n",
+        "), edades AS (\n",
+        "  SELECT floor(months_between(fecha_alta, fecha_nacimiento) / 12) AS edad FROM altas\n",
+        ")\n",
+        "SELECT CASE WHEN edad IS NULL OR edad < 0 THEN '9 Sin dato'\n",
+        "            WHEN edad < 18 THEN '1 0-17' WHEN edad < 40 THEN '2 18-39' WHEN edad < 60 THEN '3 40-59'\n",
+        "            WHEN edad < 75 THEN '4 60-74' ELSE '5 75 o más' END AS grupo,\n",
+        "       COUNT(*) AS pacientes\n",
+        "FROM edades GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_pac_kpis",
+      "displayName": "Pacientes · indicadores",
+      "queryLines": [
+        "-- Altas del rango con los datos del paciente.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), altas AS (\n",
+        "  SELECT a.afiliacion_id, a.fecha_alta, p.sexo, p.fecha_nacimiento\n",
+        "  FROM gold.admision.fact_altas_afiliacion a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.admision.dim_paciente p ON p.afiliacion_id = a.afiliacion_id\n",
+        "  WHERE a.fecha_alta >= periodo.ini AND a.fecha_alta < periodo.fin\n",
+        ")\n",
+        "SELECT COUNT(*) AS pacientes_nuevos,\n",
+        "       -- Sobre los pacientes con sexo registrado: los migrados en mayo llegaron sin ese dato.\n",
+        "       try_divide(COUNT_IF(sexo = 'Femenino'), COUNT_IF(sexo IN ('Femenino', 'Masculino'))) AS mujeres,\n",
+        "       percentile_approx(floor(months_between(fecha_alta, fecha_nacimiento) / 12), 0.5) AS edad_mediana\n",
+        "FROM altas"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_pac_mes",
+      "displayName": "Pacientes · nuevos por mes",
+      "queryLines": [
+        "-- Altas del rango con los datos del paciente.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), altas AS (\n",
+        "  SELECT a.afiliacion_id, a.fecha_alta, p.sexo, p.fecha_nacimiento\n",
+        "  FROM gold.admision.fact_altas_afiliacion a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.admision.dim_paciente p ON p.afiliacion_id = a.afiliacion_id\n",
+        "  WHERE a.fecha_alta >= periodo.ini AND a.fecha_alta < periodo.fin\n",
+        ")\n",
+        "SELECT trunc(fecha_alta, 'MM') AS mes, COUNT(*) AS pacientes_nuevos FROM altas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_pac_sexo",
+      "displayName": "Pacientes · por sexo",
+      "queryLines": [
+        "-- Altas del rango con los datos del paciente.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), altas AS (\n",
+        "  SELECT a.afiliacion_id, a.fecha_alta, p.sexo, p.fecha_nacimiento\n",
+        "  FROM gold.admision.fact_altas_afiliacion a CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.admision.dim_paciente p ON p.afiliacion_id = a.afiliacion_id\n",
+        "  WHERE a.fecha_alta >= periodo.ini AND a.fecha_alta < periodo.fin\n",
+        ")\n",
+        "SELECT COALESCE(sexo, 'Sin dato') AS sexo, COUNT(*) AS pacientes FROM altas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "pacientes",
+      "displayName": "Pacientes",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_pacientes",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Pacientes** · Pacientes nuevos por fecha de alta, de toda la institución: no aplica el filtro de sede.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_pac_nuevos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pac_kpis",
+                  "fields": [
+                    {
+                      "name": "pacientes_nuevos",
+                      "expression": "`pacientes_nuevos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "pacientes_nuevos",
+                  "displayName": "Pacientes nuevos",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pacientes nuevos"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_pac_mujeres",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pac_kpis",
+                  "fields": [
+                    {
+                      "name": "mujeres",
+                      "expression": "`mujeres`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "mujeres",
+                  "displayName": "Mujeres",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Mujeres",
+                "showDescription": true,
+                "description": "Entre los que tienen sexo registrado"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_pac_edad",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pac_kpis",
+                  "fields": [
+                    {
+                      "name": "edad_mediana",
+                      "expression": "`edad_mediana`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "edad_mediana",
+                  "displayName": "Edad mediana",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Edad mediana",
+                "showDescription": true,
+                "description": "Años al momento del alta"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_pac_mes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pac_mes",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "pacientes_nuevos",
+                      "expression": "`pacientes_nuevos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "pacientes_nuevos",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Pacientes nuevos"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pacientes nuevos por mes",
+                "showDescription": true,
+                "description": "Meses del rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_pac_sexo",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pac_sexo",
+                  "fields": [
+                    {
+                      "name": "sexo",
+                      "expression": "`sexo`"
+                    },
+                    {
+                      "name": "pacientes",
+                      "expression": "`pacientes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "pacientes",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "sexo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Sexo"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Por sexo",
+                "showDescription": true,
+                "description": "Pacientes nuevos del rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 2,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_pac_edad",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pac_edad",
+                  "fields": [
+                    {
+                      "name": "grupo",
+                      "expression": "`grupo`"
+                    },
+                    {
+                      "name": "pacientes",
+                      "expression": "`pacientes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "grupo",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "pacientes",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Pacientes"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Por grupo de edad",
+                "showDescription": true,
+                "description": "Edad al momento del alta"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 9,
+            "width": 4,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "cirugias",
+      "displayName": "Cirugías",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_cirugias",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Cirugías** · Programadas por fecha programada y realizadas por fecha del parte.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_cir_programadas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_kpis",
+                  "fields": [
+                    {
+                      "name": "programadas",
+                      "expression": "`programadas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "programadas",
+                  "displayName": "Programadas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Programadas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_cir_realizadas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_kpis",
+                  "fields": [
+                    {
+                      "name": "realizadas",
+                      "expression": "`realizadas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "realizadas",
+                  "displayName": "Realizadas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Realizadas"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_cir_porcentaje",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_kpis",
+                  "fields": [
+                    {
+                      "name": "porcentaje",
+                      "expression": "`porcentaje`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "porcentaje",
+                  "displayName": "Con parte realizado",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Con parte realizado",
+                "showDescription": true,
+                "description": "De las programadas en el rango"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_cir_duracion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_kpis",
+                  "fields": [
+                    {
+                      "name": "duracion",
+                      "expression": "`duracion`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "duracion",
+                  "displayName": "Duración mediana (min)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Duración mediana (min)",
+                "showDescription": true,
+                "description": "0 si no hay cirugías realizadas"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_cir_mes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_mes",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "serie",
+                      "expression": "`serie`"
+                    },
+                    {
+                      "name": "cirugias",
+                      "expression": "`cirugias`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "cirugias",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cirugías"
+                },
+                "color": {
+                  "fieldName": "serie",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Serie"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cirugías programadas y realizadas",
+                "showDescription": true,
+                "description": "Evolución mensual del rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_cir_cirujanos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_cirujanos",
+                  "fields": [
+                    {
+                      "name": "cirujano",
+                      "expression": "`cirujano`"
+                    },
+                    {
+                      "name": "cirugias",
+                      "expression": "`cirugias`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "cirugias",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cirugías"
+                },
+                "y": {
+                  "fieldName": "cirujano",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cirugías por cirujano",
+                "showDescription": true,
+                "description": "Cirugías realizadas en el rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_cir_dias",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cir_dias",
+                  "fields": [
+                    {
+                      "name": "dia",
+                      "expression": "`dia`"
+                    },
+                    {
+                      "name": "cirugias",
+                      "expression": "`cirugias`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "dia",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "cirugias",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Cirugías"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "¿Qué día se opera?",
+                "showDescription": true,
+                "description": "Cirugías realizadas según el día de la semana"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_fechas",
+            "queries": [
+              {
+                "name": "param_ds_cir_cirujanos_fechas",
+                "query": {
+                  "datasetName": "ds_cir_cirujanos",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_dias_fechas",
+                "query": {
+                  "datasetName": "ds_cir_dias",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_cir_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_mes_fechas",
+                "query": {
+                  "datasetName": "ds_cir_mes",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_pac_edad_fechas",
+                "query": {
+                  "datasetName": "ds_pac_edad",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_pac_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_pac_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_pac_mes_fechas",
+                "query": {
+                  "datasetName": "ds_pac_mes",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_pac_sexo_fechas",
+                "query": {
+                  "datasetName": "ds_pac_sexo",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_cir_cirujanos_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_cir_dias_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_cir_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_cir_mes_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_pac_edad_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_pac_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_pac_mes_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_pac_sexo_fechas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_cirujanos_sede",
+                "query": {
+                  "datasetName": "ds_cir_cirujanos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_dias_sede",
+                "query": {
+                  "datasetName": "ds_cir_dias",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_kpis_sede",
+                "query": {
+                  "datasetName": "ds_cir_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_cir_mes_sede",
+                "query": {
+                  "datasetName": "ds_cir_mes",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_cir_cirujanos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_cir_dias_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_cir_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_cir_mes_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,269 @@
+{
+  "module": "configuracion",
+  "folder": "configuracion",
+  "title": "Configuración",
+  "volume": "bronze_ingress_configuracion",
+  "tables": [
+    {
+      "table": "branch",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "address",
+        "is_active",
+        "created_at",
+        "phone",
+        "phone_alt",
+        "email",
+        "city",
+        "region",
+        "country",
+        "letterhead_line",
+        "sort_order",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "cie10_catalog",
+      "keys": [
+        "code"
+      ],
+      "mode": "full",
+      "columns": [
+        "code",
+        "description",
+        "is_active",
+        "description_normalized"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "cie10_clinical_ophthalmological",
+      "keys": [
+        "code"
+      ],
+      "mode": "full",
+      "columns": [
+        "code",
+        "description",
+        "is_active",
+        "description_normalized"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "clinical_departments",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "code",
+        "name",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "clinical_offices",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "code",
+        "name",
+        "clinical_specialty_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "service_catalog_id",
+        "clinical_office_group_id"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "clinical_shifts",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "clinical_department_id",
+        "code",
+        "name",
+        "start_time",
+        "end_time",
+        "description",
+        "period_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "clinical_specialties",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "clinical_department_id",
+        "avg_attention_time",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "cost_center",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "financing_source_rates",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "financing_source_id",
+        "product_plan_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "financing_sources",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "procedure_catalog",
+      "keys": [
+        "code"
+      ],
+      "mode": "full",
+      "columns": [
+        "code",
+        "description",
+        "is_active",
+        "description_normalized"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "product_plan",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "name",
+        "payment_type_id",
+        "voucher_type_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "service_catalog",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "code",
+        "name",
+        "cost_center_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "is_surgical_procedure"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "service_catalog_product_plan",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "service_catalog_id",
+        "product_plan_id",
+        "price",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": [
+        "price"
+      ]
+    }
+  ]
+}

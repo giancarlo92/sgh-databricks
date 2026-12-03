@@ -1,0 +1,14 @@
+{
+  "module": "admision",
+  "control_path": "/Volumes/bronze/admision/ingesta/docker",
+  "lotes_view": "admision_lotes_confirmados",
+  "quality_sql": [
+    "catalogos.sql",
+    "afiliaciones_cuarentena.sql"
+  ],
+  "batch_sql": [
+    "sex.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

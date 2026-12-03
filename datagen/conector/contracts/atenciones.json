@@ -1,0 +1,394 @@
+{
+  "module": "atenciones",
+  "folder": "atenciones",
+  "title": "Atenciones",
+  "volume": "bronze_ingress_atenciones",
+  "tables": [
+    {
+      "table": "clinical_attention",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "account_number",
+        "appointment_id",
+        "service_catalog_id",
+        "financing_source_id",
+        "product_plan_id",
+        "affiliation_id",
+        "admission_date",
+        "admission_time",
+        "clinical_specialty_id",
+        "clinical_office_id",
+        "total_exonerated",
+        "total_insured",
+        "total_paid",
+        "total_to_pay",
+        "payment_status_type_id",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": [
+        "total_exonerated",
+        "total_insured",
+        "total_paid",
+        "total_to_pay"
+      ]
+    },
+    {
+      "table": "clinical_encounter",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "clinical_attention_id",
+        "encounter_status_id",
+        "physician_user_id",
+        "resident_user_id",
+        "technologist_user_id",
+        "triage_user_id",
+        "triage_at",
+        "attended_at",
+        "observations",
+        "is_active",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "refraction_at",
+        "optometer_user_id"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "diagnosis_rank",
+      "keys": [
+        "diagnosis_rank_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "diagnosis_rank_id",
+        "diagnosis_rank_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "diagnosis_type",
+      "keys": [
+        "diagnosis_type_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "diagnosis_type_id",
+        "diagnosis_type_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_anamnesis",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "encounter_id",
+        "reason",
+        "ocular_surgery_laser",
+        "current_illness",
+        "lenses",
+        "family_history",
+        "last_eye_exam",
+        "ram",
+        "uses_drops",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_diagnosis",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "encounter_id",
+        "cie10_code",
+        "eye",
+        "diagnosis_type_id",
+        "diagnosis_rank_id",
+        "is_active",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_exam",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "encounter_id",
+        "eye",
+        "uncorrected_va",
+        "corrected_va",
+        "pinhole",
+        "iop",
+        "anterior_segment",
+        "fundus",
+        "optic_nerve",
+        "specialty_fields",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_files",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "clinical_attention_id",
+        "file_path",
+        "file_name",
+        "file_type",
+        "file_size",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_procedure",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "encounter_id",
+        "procedure_code",
+        "eye",
+        "diagnosis_id",
+        "is_active",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_refraction",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "encounter_id",
+        "refraction_number",
+        "spherical_equiv_od",
+        "spherical_equiv_oi",
+        "dip_total",
+        "lens_recommendation",
+        "observations",
+        "issued_at",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "is_active"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_refraction_detail",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "refraction_id",
+        "eye",
+        "sph",
+        "cyl",
+        "axis",
+        "add_power",
+        "dip",
+        "av_far",
+        "av_near",
+        "prism",
+        "is_active",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": [
+        "sph",
+        "cyl",
+        "add_power",
+        "dip"
+      ]
+    },
+    {
+      "table": "encounter_status",
+      "keys": [
+        "encounter_status_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "encounter_status_id",
+        "encounter_status_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "encounter_triage",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "encounter_id",
+        "systolic_pressure",
+        "diastolic_pressure",
+        "heart_rate",
+        "temperature",
+        "weight",
+        "height",
+        "notes",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by"
+      ],
+      "decimalColumns": [
+        "temperature",
+        "weight",
+        "height"
+      ]
+    },
+    {
+      "table": "medical_order",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "encounter_id",
+        "issued_at",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "is_active"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "medical_order_detail",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "medical_order_id",
+        "service_catalog_id",
+        "is_active",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "medication_route",
+      "keys": [
+        "medication_route_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "medication_route_id",
+        "medication_route_name"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "prescription",
+      "keys": [
+        "id"
+      ],
+      "mode": "delta",
+      "columns": [
+        "id",
+        "encounter_id",
+        "prescription_status_id",
+        "general_indications",
+        "issued_at",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "prescription_number",
+        "is_active"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "prescription_detail",
+      "keys": [
+        "id"
+      ],
+      "mode": "full",
+      "columns": [
+        "id",
+        "prescription_id",
+        "pharmacy_product_id",
+        "medication_name",
+        "quantity",
+        "medication_route_id",
+        "frequency",
+        "duration",
+        "indications",
+        "is_external",
+        "dispensed_quantity",
+        "is_active",
+        "created_at",
+        "created_by"
+      ],
+      "decimalColumns": []
+    },
+    {
+      "table": "prescription_status",
+      "keys": [
+        "prescription_status_id"
+      ],
+      "mode": "full",
+      "columns": [
+        "prescription_status_id",
+        "prescription_status_name"
+      ],
+      "decimalColumns": []
+    }
+  ]
+}

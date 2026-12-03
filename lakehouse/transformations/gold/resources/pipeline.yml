@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    sgh_gold:
+      name: SGH - gold
+      catalog: gold
+      schema: configuracion
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+      libraries:
+        - glob:
+            include: ../sql/**

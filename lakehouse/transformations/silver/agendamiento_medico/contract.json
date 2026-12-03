@@ -1,0 +1,382 @@
+{
+  "module": "agendamiento_medico",
+  "pipeline_prefix": "agenda",
+  "title": "Agendamiento médico",
+  "bronze_folder": "agendamiento_medico",
+  "volume": "ingesta",
+  "controls": "docker/agendamiento_medico",
+  "receipt_bundle": "agendamiento_medico",
+  "legacy_receipt_tables": [],
+  "tables": [
+    {
+      "name": "appointment_status",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "code",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "appointments",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "delta",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "affiliation_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "physician_schedule_block_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "appointment_date",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "start_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "end_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "appointment_status_id",
+          "SMALLINT",
+          "cast",
+          true
+        ],
+        [
+          "no_show_reason",
+          "STRING",
+          "text",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "physician_schedule_blocks",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "delta",
+      "scd": "2",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "physician_user_id",
+          "STRING",
+          "uuid",
+          true
+        ],
+        [
+          "schedule_date",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "start_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "end_time",
+          "STRING",
+          "time",
+          true
+        ],
+        [
+          "clinical_shift_id",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "clinical_specialty_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "clinical_office_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "branch_id",
+          "INT",
+          "cast",
+          true
+        ]
+      ],
+      "history": [
+        "physician_user_id",
+        "schedule_date",
+        "start_time",
+        "end_time",
+        "clinical_shift_id",
+        "clinical_specialty_id",
+        "clinical_office_id",
+        "branch_id",
+        "is_active"
+      ]
+    },
+    {
+      "name": "appointment_reschedules",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "delta",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "appointment_id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "account_number",
+          "INT",
+          "cast",
+          false
+        ],
+        [
+          "old_appointment_date",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "new_appointment_date",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "is_active",
+          "BOOLEAN",
+          "cast",
+          true
+        ],
+        [
+          "created_at",
+          "TIMESTAMP",
+          "cast",
+          true
+        ],
+        [
+          "updated_at",
+          "TIMESTAMP",
+          "cast",
+          false
+        ],
+        [
+          "created_by",
+          "STRING",
+          "uuid",
+          false
+        ],
+        [
+          "updated_by",
+          "STRING",
+          "uuid",
+          false
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "recurring_fixed_holidays",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "month",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "day",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    },
+    {
+      "name": "specific_year_holidays",
+      "keys": [
+        "id"
+      ],
+      "source_mode": "full",
+      "scd": "1",
+      "columns": [
+        [
+          "id",
+          "INT",
+          "cast",
+          true
+        ],
+        [
+          "date",
+          "DATE",
+          "cast",
+          true
+        ],
+        [
+          "name",
+          "STRING",
+          "text",
+          true
+        ],
+        [
+          "type",
+          "STRING",
+          "text",
+          true
+        ]
+      ],
+      "history": []
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+-- SGH Farmacia · pharmacy_warehouse_movement
+-- Generado por datagen/conector/_tools/generar_extraccion.py con todas las columnas del origen.
+SELECT
+  `id`,
+  `movement_number`,
+  `movement_type`,
+  `origin_id`,
+  `destination_id`,
+  `concept_type_id`,
+  `document_type_id`,
+  `document_number`,
+  `purchase_type_id`,
+  `origin_document_type_id`,
+  `origin_document_number`,
+  `process_type_id`,
+  `process_number`,
+  `ruc`,
+  `business_name`,
+  `address`,
+  `observations`,
+  `is_warehouse`,
+  `is_active`,
+  `created_at`,
+  `updated_at`,
+  `created_by`,
+  `updated_by`,
+  `total`,
+  `reference_movement_id`,
+  `change_type`,
+  `ingest_run_id`,
+  CAST(:batch_path AS STRING) AS _source_file,
+  current_timestamp() AS _ingested_at,
+  _rescued_data
+FROM read_files(
+  :batch_path,
+  format => 'json',
+  pathGlobFilter => '*.jsonl',
+  schema => '`id` STRING, `movement_number` STRING, `movement_type` STRING, `origin_id` STRING, `destination_id` STRING, `concept_type_id` STRING, `document_type_id` STRING, `document_number` STRING, `purchase_type_id` STRING, `origin_document_type_id` STRING, `origin_document_number` STRING, `process_type_id` STRING, `process_number` STRING, `ruc` STRING, `business_name` STRING, `address` STRING, `observations` STRING, `is_warehouse` STRING, `is_active` STRING, `created_at` STRING, `updated_at` STRING, `created_by` STRING, `updated_by` STRING, `total` STRING, `reference_movement_id` STRING, `change_type` STRING, `ingest_run_id` STRING, `_rescued_data` STRING',
+  rescuedDataColumn => '_rescued_data'
+);

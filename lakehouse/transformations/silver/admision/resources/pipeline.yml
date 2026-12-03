@@ -1,0 +1,20 @@
+resources:
+  pipelines:
+    silver_admision:
+      name: SGH - silver.admision
+      catalog: silver
+      schema: admision
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+        sgh.admision.control_path: /Volumes/bronze/admision/ingesta/docker
+      libraries:
+        - file:
+            path: ../sql/lotes.sql
+        - file:
+            path: ../sql/catalogos.sql
+        - file:
+            path: ../sql/affiliations.sql

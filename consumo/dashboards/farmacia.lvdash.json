@@ -1,0 +1,3188 @@
+{
+  "datasets": [
+    {
+      "name": "ds_alerta_kpis",
+      "displayName": "Vencimientos · indicadores",
+      "queryLines": [
+        "-- Último corte completo de inventario con el tipo de producto vigente.\n",
+        "-- El vencimiento solo aplica al tipo Medicamento: monturas y lunas traen fechas de relleno.\n",
+        "WITH ventas AS (\n",
+        "  SELECT l.farmacia_id, l.producto_id, SUM(l.unidades) AS vendidas_90d\n",
+        "  FROM gold.farmacia.fact_venta_linea l\n",
+        "  WHERE l.es_completada\n",
+        "    AND l.fecha_operativa > (SELECT date_sub(MAX(fecha_operativa), 90)\n",
+        "                             FROM gold.farmacia.stock_corte WHERE es_ultimo_corte_completo)\n",
+        "  GROUP BY ALL\n",
+        ")\n",
+        "SELECT\n",
+        "  MAX(st.fecha_operativa) AS inventario_al,\n",
+        "  COUNT_IF(st.grano = 'producto' AND st.bajo_stock_minimo AND v.producto_id IS NOT NULL) AS con_alerta,\n",
+        "  COUNT_IF(st.grano = 'lote' AND st.unidades > 0 AND st.es_vencido AND prod.tipo_producto = 'Medicamento') AS lotes_vencidos,\n",
+        "  COUNT_IF(st.grano = 'lote' AND st.unidades > 0 AND st.es_vencido IS FALSE\n",
+        "           AND st.dias_restantes < 90 AND prod.tipo_producto = 'Medicamento') AS lotes_por_vencer\n",
+        "FROM gold.farmacia.stock_corte st\n",
+        "LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = st.sede_id\n",
+        "LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = st.producto_id\n",
+        "LEFT JOIN ventas v ON st.grano = 'producto' AND v.farmacia_id = st.almacen_id AND v.producto_id = st.producto_id\n",
+        "WHERE st.es_ultimo_corte_completo AND st.producto_activo AND (:sede = 'Todas' OR s.nombre = :sede)"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_alerta_minimo",
+      "displayName": "Vencimientos · bajo stock mínimo",
+      "queryLines": [
+        "-- Último corte completo de inventario con el tipo de producto vigente.\n",
+        "-- El vencimiento solo aplica al tipo Medicamento: monturas y lunas traen fechas de relleno.\n",
+        "-- Disponible frente al mínimo de los productos bajo el mínimo más vendidos en 90 días.\n",
+        "WITH ventas AS (\n",
+        "  SELECT l.farmacia_id, l.producto_id, SUM(l.unidades) AS vendidas_90d\n",
+        "  FROM gold.farmacia.fact_venta_linea l\n",
+        "  WHERE l.es_completada\n",
+        "    AND l.fecha_operativa > (SELECT date_sub(MAX(fecha_operativa), 90)\n",
+        "                             FROM gold.farmacia.stock_corte WHERE es_ultimo_corte_completo)\n",
+        "  GROUP BY ALL\n",
+        "), alerta AS (\n",
+        "  SELECT left(st.producto, 34) AS producto, st.unidades, st.stock_minimo\n",
+        "  FROM gold.farmacia.stock_corte st\n",
+        "LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = st.sede_id\n",
+        "LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = st.producto_id\n",
+        "  JOIN ventas v ON v.farmacia_id = st.almacen_id AND v.producto_id = st.producto_id\n",
+        "  WHERE st.es_ultimo_corte_completo AND st.producto_activo AND (:sede = 'Todas' OR s.nombre = :sede) AND st.grano = 'producto' AND st.bajo_stock_minimo\n",
+        "  ORDER BY v.vendidas_90d DESC, st.stock_minimo - st.unidades DESC, st.codigo_producto\n",
+        "  LIMIT 8\n",
+        ")\n",
+        "SELECT producto, 'Disponible' AS serie, unidades FROM alerta\n",
+        "UNION ALL\n",
+        "SELECT producto, 'Mínimo', stock_minimo FROM alerta"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_alerta_vencimientos",
+      "displayName": "Vencimientos · próximos",
+      "queryLines": [
+        "-- Último corte completo de inventario con el tipo de producto vigente.\n",
+        "-- El vencimiento solo aplica al tipo Medicamento: monturas y lunas traen fechas de relleno.\n",
+        "-- Lote más próximo de cada medicamento con existencia, dentro del horizonte de 180 días.\n",
+        "WITH lotes AS (\n",
+        "  SELECT st.producto, st.lote, st.fecha_vencimiento, st.dias_restantes, st.unidades,\n",
+        "         ROW_NUMBER() OVER (PARTITION BY st.producto_id ORDER BY st.dias_restantes, st.lote) AS orden\n",
+        "  FROM gold.farmacia.stock_corte st\n",
+        "LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = st.sede_id\n",
+        "LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = st.producto_id\n",
+        "  WHERE st.es_ultimo_corte_completo AND st.producto_activo AND (:sede = 'Todas' OR s.nombre = :sede) AND st.grano = 'lote' AND st.unidades > 0 AND prod.tipo_producto = 'Medicamento'\n",
+        "    AND st.es_vencido IS FALSE AND st.dias_restantes <= 180\n",
+        ")\n",
+        "SELECT left(producto, 34) AS producto, lote, fecha_vencimiento, dias_restantes, unidades,\n",
+        "       CASE WHEN dias_restantes < 90 THEN 'Menos de 90 días' ELSE '90 días o más' END AS riesgo\n",
+        "FROM lotes\n",
+        "WHERE orden = 1\n",
+        "ORDER BY dias_restantes, producto\n",
+        "LIMIT 8"
+      ],
+      "parameters": [
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_inv_agotamiento",
+      "displayName": "Inventario · se agotan pronto",
+      "queryLines": [
+        "-- Existencia al cierre del rango: suma de los movimientos del kardex hasta la fecha Hasta.\n",
+        "-- Con todo el kardex coincide con el último corte completo de stock_corte.\n",
+        "-- Días de cobertura = existencia al cierre del rango / ventas diarias de los 30 días previos.\n",
+        "-- La ventana termina en la fecha Hasta o en el último día con ventas registradas, lo que ocurra antes.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), stock AS (\n",
+        "  SELECT k.almacen_id, w.almacen AS almacen, k.producto_id, prod.nombre_producto AS producto,\n",
+        "         SUM(k.delta_unidades) AS unidades, SUM(k.delta_unidades) * COALESCE(MAX(prod.precio_compra), 0) AS valor\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa < periodo.fin AND COALESCE(prod.producto_activo, true)\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede) AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        "  GROUP BY k.almacen_id, w.almacen, k.producto_id, prod.nombre_producto\n",
+        "  HAVING SUM(k.delta_unidades) > 0\n",
+        "), ventana AS (\n",
+        "  SELECT LEAST(periodo.fin, date_add(MAX(l.fecha_operativa), 1)) AS fin\n",
+        "  FROM gold.farmacia.fact_venta_linea l CROSS JOIN periodo WHERE l.es_completada GROUP BY periodo.fin\n",
+        "), consumo AS (\n",
+        "  SELECT l.farmacia_id AS almacen_id, l.producto_id, SUM(l.unidades) / 30.0 AS diario\n",
+        "  FROM gold.farmacia.fact_venta_linea l CROSS JOIN ventana\n",
+        "  WHERE l.es_completada AND l.fecha_operativa >= date_sub(ventana.fin, 30) AND l.fecha_operativa < ventana.fin\n",
+        "  GROUP BY ALL\n",
+        ")\n",
+        "SELECT s.producto, s.almacen, s.unidades AS existencia,\n",
+        "       CAST(ROUND(c.diario * 30) AS INT) AS vendidas_30d, CAST(floor(s.unidades / c.diario) AS INT) AS dias_cobertura\n",
+        "FROM stock s JOIN consumo c USING (almacen_id, producto_id)\n",
+        "WHERE s.unidades / c.diario < 30\n",
+        "ORDER BY dias_cobertura, vendidas_30d DESC LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_inv",
+          "keyword": "almacen_inv",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_inv_conceptos",
+      "displayName": "Inventario · movimientos por concepto",
+      "queryLines": [
+        "-- Una distribución entre almacenes sale de uno y entra en otro: aparece en ambos lados.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), kardex AS (\n",
+        "  SELECT k.*, w.almacen AS almacen, prod.nombre_producto AS producto\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa >= periodo.ini AND k.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        ")\n",
+        "SELECT COALESCE(concepto, 'Sin concepto') AS concepto, 'Entradas' AS movimiento, COUNT(DISTINCT movimiento_id) AS movimientos\n",
+        "FROM kardex WHERE entradas > 0 GROUP BY ALL\n",
+        "UNION ALL\n",
+        "SELECT COALESCE(concepto, 'Sin concepto'), 'Salidas', COUNT(DISTINCT movimiento_id)\n",
+        "FROM kardex WHERE salidas > 0 GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_inv",
+          "keyword": "almacen_inv",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_inv_kpis",
+      "displayName": "Inventario · indicadores",
+      "queryLines": [
+        "-- Existencia al cierre del rango: suma de los movimientos del kardex hasta la fecha Hasta.\n",
+        "-- Con todo el kardex coincide con el último corte completo de stock_corte.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), kardex AS (\n",
+        "  SELECT k.*, w.almacen AS almacen, prod.nombre_producto AS producto\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa >= periodo.ini AND k.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        "), stock AS (\n",
+        "  SELECT k.almacen_id, w.almacen AS almacen, k.producto_id, prod.nombre_producto AS producto,\n",
+        "         SUM(k.delta_unidades) AS unidades, SUM(k.delta_unidades) * COALESCE(MAX(prod.precio_compra), 0) AS valor\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa < periodo.fin AND COALESCE(prod.producto_activo, true)\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede) AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        "  GROUP BY k.almacen_id, w.almacen, k.producto_id, prod.nombre_producto\n",
+        "  HAVING SUM(k.delta_unidades) > 0\n",
+        ")\n",
+        "SELECT (SELECT COALESCE(SUM(valor), 0) FROM stock) AS valor,\n",
+        "       (SELECT COUNT(DISTINCT producto_id) FROM stock) AS productos,\n",
+        "       (SELECT COALESCE(SUM(entradas), 0) FROM kardex) AS entradas,\n",
+        "       (SELECT COALESCE(SUM(salidas), 0) FROM kardex) AS salidas"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_inv",
+          "keyword": "almacen_inv",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_inv_salidas",
+      "displayName": "Inventario · salidas por semana y concepto",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), kardex AS (\n",
+        "  SELECT k.*, w.almacen AS almacen, prod.nombre_producto AS producto\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa >= periodo.ini AND k.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        ")\n",
+        "SELECT CAST(date_trunc('WEEK', fecha_operativa) AS DATE) AS semana, COALESCE(concepto, 'Sin concepto') AS concepto,\n",
+        "       SUM(salidas) AS unidades\n",
+        "FROM kardex WHERE salidas > 0 GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_inv",
+          "keyword": "almacen_inv",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_inv_top_salidas",
+      "displayName": "Inventario · top 10 salidas",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), kardex AS (\n",
+        "  SELECT k.*, w.almacen AS almacen, prod.nombre_producto AS producto\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa >= periodo.ini AND k.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        ")\n",
+        "SELECT COALESCE(producto, 'Sin nombre') AS producto, SUM(salidas) AS salidas\n",
+        "FROM kardex WHERE salidas > 0\n",
+        "GROUP BY producto_id, producto ORDER BY salidas DESC LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_inv",
+          "keyword": "almacen_inv",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_inv_valor",
+      "displayName": "Inventario · valor por almacén",
+      "queryLines": [
+        "-- Existencia al cierre del rango: suma de los movimientos del kardex hasta la fecha Hasta.\n",
+        "-- Con todo el kardex coincide con el último corte completo de stock_corte.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), stock AS (\n",
+        "  SELECT k.almacen_id, w.almacen AS almacen, k.producto_id, prod.nombre_producto AS producto,\n",
+        "         SUM(k.delta_unidades) AS unidades, SUM(k.delta_unidades) * COALESCE(MAX(prod.precio_compra), 0) AS valor\n",
+        "  FROM gold.farmacia.fact_kardex k CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = k.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = k.almacen_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = k.producto_id\n",
+        "  WHERE k.linea_activa AND k.fecha_operativa < periodo.fin AND COALESCE(prod.producto_activo, true)\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede) AND (:almacen_inv = 'Todos' OR w.almacen = :almacen_inv)\n",
+        "  GROUP BY k.almacen_id, w.almacen, k.producto_id, prod.nombre_producto\n",
+        "  HAVING SUM(k.delta_unidades) > 0\n",
+        ")\n",
+        "SELECT COALESCE(almacen, 'Sin almacén') AS almacen, SUM(valor) AS valor FROM stock GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_inv",
+          "keyword": "almacen_inv",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_opt_almacenes",
+      "displayName": "Almacenes",
+      "queryLines": [
+        "SELECT 'Todos' AS almacen UNION ALL\n",
+        "SELECT DISTINCT almacen FROM gold.farmacia.dim_almacen WHERE activo"
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    },
+    {
+      "name": "ds_opt_tipos",
+      "displayName": "Tipos de producto con ventas",
+      "queryLines": [
+        "SELECT 'Todos' AS tipo UNION ALL\n",
+        "SELECT DISTINCT p.tipo_producto\n",
+        "FROM gold.farmacia.fact_venta_linea l\n",
+        "JOIN gold.farmacia.dim_producto p ON p.producto_id = l.producto_id\n",
+        "WHERE l.es_completada AND p.tipo_producto IS NOT NULL"
+      ]
+    },
+    {
+      "name": "ds_vf_dias",
+      "displayName": "Ventas · por día de la semana",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), lineas AS (\n",
+        "  SELECT l.*, v.venta_id AS venta, w.almacen AS almacen, COALESCE(prod.tipo_producto, 'Sin tipo') AS tipo_producto\n",
+        "  FROM gold.farmacia.fact_venta_linea l\n",
+        "  JOIN gold.farmacia.fact_venta_farmacia v ON v.venta_id = l.venta_id\n",
+        "  CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = l.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = l.farmacia_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = l.producto_id\n",
+        "  WHERE l.es_completada AND l.fecha_operativa >= periodo.ini AND l.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_ventas = 'Todos' OR w.almacen = :almacen_ventas)\n",
+        "    AND (:tipo_producto = 'Todos' OR prod.tipo_producto = :tipo_producto)\n",
+        ")\n",
+        "SELECT element_at(array('1 Lun', '2 Mar', '3 Mié', '4 Jue', '5 Vie', '6 Sáb', '7 Dom'), weekday(fecha_operativa) + 1) AS dia, SUM(unidades) AS unidades\n",
+        "FROM lineas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_ventas",
+          "keyword": "almacen_ventas",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "tipo_producto",
+          "keyword": "tipo_producto",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Medicamento"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_vf_kpis",
+      "displayName": "Ventas · indicadores",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), lineas AS (\n",
+        "  SELECT l.*, v.venta_id AS venta, w.almacen AS almacen, COALESCE(prod.tipo_producto, 'Sin tipo') AS tipo_producto\n",
+        "  FROM gold.farmacia.fact_venta_linea l\n",
+        "  JOIN gold.farmacia.fact_venta_farmacia v ON v.venta_id = l.venta_id\n",
+        "  CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = l.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = l.farmacia_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = l.producto_id\n",
+        "  WHERE l.es_completada AND l.fecha_operativa >= periodo.ini AND l.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_ventas = 'Todos' OR w.almacen = :almacen_ventas)\n",
+        "    AND (:tipo_producto = 'Todos' OR prod.tipo_producto = :tipo_producto)\n",
+        ")\n",
+        "SELECT COUNT(DISTINCT venta) AS ventas, COALESCE(SUM(importe_linea), 0) AS importe,\n",
+        "       COALESCE(SUM(unidades), 0) AS unidades,\n",
+        "       COALESCE(try_divide(SUM(importe_linea), COUNT(DISTINCT venta)), 0) AS ticket\n",
+        "FROM lineas"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_ventas",
+          "keyword": "almacen_ventas",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "tipo_producto",
+          "keyword": "tipo_producto",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Medicamento"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_vf_semana",
+      "displayName": "Ventas · por semana",
+      "queryLines": [
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), lineas AS (\n",
+        "  SELECT l.*, v.venta_id AS venta, w.almacen AS almacen, COALESCE(prod.tipo_producto, 'Sin tipo') AS tipo_producto\n",
+        "  FROM gold.farmacia.fact_venta_linea l\n",
+        "  JOIN gold.farmacia.fact_venta_farmacia v ON v.venta_id = l.venta_id\n",
+        "  CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = l.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = l.farmacia_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = l.producto_id\n",
+        "  WHERE l.es_completada AND l.fecha_operativa >= periodo.ini AND l.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_ventas = 'Todos' OR w.almacen = :almacen_ventas)\n",
+        "    AND (:tipo_producto = 'Todos' OR prod.tipo_producto = :tipo_producto)\n",
+        ")\n",
+        "SELECT CAST(date_trunc('WEEK', fecha_operativa) AS DATE) AS semana, SUM(unidades) AS unidades,\n",
+        "       SUM(importe_linea) AS importe\n",
+        "FROM lineas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_ventas",
+          "keyword": "almacen_ventas",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "tipo_producto",
+          "keyword": "tipo_producto",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Medicamento"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_vf_top",
+      "displayName": "Ventas · top 10 por unidades",
+      "queryLines": [
+        "-- Los 10 productos con más unidades vendidas; el importe no decide el orden.\n",
+        "WITH periodo AS (\n",
+        "  SELECT CAST(:fechas.min AS DATE) AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), lineas AS (\n",
+        "  SELECT l.*, v.venta_id AS venta, w.almacen AS almacen, COALESCE(prod.tipo_producto, 'Sin tipo') AS tipo_producto\n",
+        "  FROM gold.farmacia.fact_venta_linea l\n",
+        "  JOIN gold.farmacia.fact_venta_farmacia v ON v.venta_id = l.venta_id\n",
+        "  CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = l.sede_id\n",
+        "  LEFT JOIN gold.farmacia.dim_almacen w ON w.almacen_id = l.farmacia_id\n",
+        "  LEFT JOIN gold.farmacia.dim_producto prod ON prod.producto_id = l.producto_id\n",
+        "  WHERE l.es_completada AND l.fecha_operativa >= periodo.ini AND l.fecha_operativa < periodo.fin AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "    AND (:almacen_ventas = 'Todos' OR w.almacen = :almacen_ventas)\n",
+        "    AND (:tipo_producto = 'Todos' OR prod.tipo_producto = :tipo_producto)\n",
+        ")\n",
+        "SELECT producto_actual AS producto, SUM(unidades) AS unidades, COUNT(DISTINCT venta) AS ventas,\n",
+        "       SUM(importe_linea) AS importe\n",
+        "FROM lineas GROUP BY producto_id, producto_actual\n",
+        "ORDER BY unidades DESC, ventas DESC, producto LIMIT 10"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "almacen_ventas",
+          "keyword": "almacen_ventas",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todos"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "tipo_producto",
+          "keyword": "tipo_producto",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Medicamento"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "ventas",
+      "displayName": "Ventas",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_ventas",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Ventas** · Ventas completadas por fecha. El ranking ordena por unidades vendidas, no por importe.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_almacen_ventas",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_almacenes",
+                  "fields": [
+                    {
+                      "name": "almacen",
+                      "expression": "`almacen`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_dias_almacen_ventas",
+                "query": {
+                  "datasetName": "ds_vf_dias",
+                  "parameters": [
+                    {
+                      "name": "almacen_ventas",
+                      "keyword": "almacen_ventas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_kpis_almacen_ventas",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "parameters": [
+                    {
+                      "name": "almacen_ventas",
+                      "keyword": "almacen_ventas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_semana_almacen_ventas",
+                "query": {
+                  "datasetName": "ds_vf_semana",
+                  "parameters": [
+                    {
+                      "name": "almacen_ventas",
+                      "keyword": "almacen_ventas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_top_almacen_ventas",
+                "query": {
+                  "datasetName": "ds_vf_top",
+                  "parameters": [
+                    {
+                      "name": "almacen_ventas",
+                      "keyword": "almacen_ventas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "almacen",
+                    "displayName": "Almacén",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "almacen_ventas",
+                    "queryName": "param_ds_vf_dias_almacen_ventas"
+                  },
+                  {
+                    "parameterName": "almacen_ventas",
+                    "queryName": "param_ds_vf_kpis_almacen_ventas"
+                  },
+                  {
+                    "parameterName": "almacen_ventas",
+                    "queryName": "param_ds_vf_semana_almacen_ventas"
+                  },
+                  {
+                    "parameterName": "almacen_ventas",
+                    "queryName": "param_ds_vf_top_almacen_ventas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Almacén"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_tipo_producto",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_tipos",
+                  "fields": [
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_dias_tipo_producto",
+                "query": {
+                  "datasetName": "ds_vf_dias",
+                  "parameters": [
+                    {
+                      "name": "tipo_producto",
+                      "keyword": "tipo_producto"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_kpis_tipo_producto",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "parameters": [
+                    {
+                      "name": "tipo_producto",
+                      "keyword": "tipo_producto"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_semana_tipo_producto",
+                "query": {
+                  "datasetName": "ds_vf_semana",
+                  "parameters": [
+                    {
+                      "name": "tipo_producto",
+                      "keyword": "tipo_producto"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_top_tipo_producto",
+                "query": {
+                  "datasetName": "ds_vf_top",
+                  "parameters": [
+                    {
+                      "name": "tipo_producto",
+                      "keyword": "tipo_producto"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "tipo",
+                    "displayName": "Tipo",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "tipo_producto",
+                    "queryName": "param_ds_vf_dias_tipo_producto"
+                  },
+                  {
+                    "parameterName": "tipo_producto",
+                    "queryName": "param_ds_vf_kpis_tipo_producto"
+                  },
+                  {
+                    "parameterName": "tipo_producto",
+                    "queryName": "param_ds_vf_semana_tipo_producto"
+                  },
+                  {
+                    "parameterName": "tipo_producto",
+                    "queryName": "param_ds_vf_top_tipo_producto"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Tipo"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_vf_ventas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "fields": [
+                    {
+                      "name": "ventas",
+                      "expression": "`ventas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ventas",
+                  "displayName": "Ventas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ventas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_vf_unidades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "fields": [
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "unidades",
+                  "displayName": "Unidades vendidas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unidades vendidas"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_vf_importe",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "fields": [
+                    {
+                      "name": "importe",
+                      "expression": "`importe`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "importe",
+                  "displayName": "Importe vendido (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Importe vendido (S/)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_vf_ticket",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "fields": [
+                    {
+                      "name": "ticket",
+                      "expression": "`ticket`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ticket",
+                  "displayName": "Ticket medio (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ticket medio (S/)"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_vf_top",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_top",
+                  "fields": [
+                    {
+                      "name": "producto",
+                      "expression": "`producto`"
+                    },
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "unidades",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades"
+                },
+                "y": {
+                  "fieldName": "producto",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 más vendidos",
+                "showDescription": true,
+                "description": "Unidades vendidas en el rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_vf_semana",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_semana",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "unidades",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unidades vendidas por semana"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_vf_dias",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_dias",
+                  "fields": [
+                    {
+                      "name": "dia",
+                      "expression": "`dia`"
+                    },
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "dia",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "unidades",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "¿Qué día se vende más?",
+                "showDescription": true,
+                "description": "Unidades vendidas según el día de la semana"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "t_vf_top",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_vf_top",
+                  "fields": [
+                    {
+                      "name": "producto",
+                      "expression": "`producto`"
+                    },
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    },
+                    {
+                      "name": "ventas",
+                      "expression": "`ventas`"
+                    },
+                    {
+                      "name": "importe",
+                      "expression": "`importe`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "producto",
+                    "displayName": "Producto"
+                  },
+                  {
+                    "fieldName": "unidades",
+                    "displayName": "Unidades"
+                  },
+                  {
+                    "fieldName": "ventas",
+                    "displayName": "Ventas"
+                  },
+                  {
+                    "fieldName": "importe",
+                    "displayName": "Importe (S/)"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 en detalle"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "inventario",
+      "displayName": "Inventario",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_inventario",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Inventario** · Existencia al cierre del rango (fecha Hasta), calculada con el kardex, y movimientos del rango. El valor usa el precio de compra.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_almacen_inv",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_almacenes",
+                  "fields": [
+                    {
+                      "name": "almacen",
+                      "expression": "`almacen`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_agotamiento_almacen_inv",
+                "query": {
+                  "datasetName": "ds_inv_agotamiento",
+                  "parameters": [
+                    {
+                      "name": "almacen_inv",
+                      "keyword": "almacen_inv"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_conceptos_almacen_inv",
+                "query": {
+                  "datasetName": "ds_inv_conceptos",
+                  "parameters": [
+                    {
+                      "name": "almacen_inv",
+                      "keyword": "almacen_inv"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_kpis_almacen_inv",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "parameters": [
+                    {
+                      "name": "almacen_inv",
+                      "keyword": "almacen_inv"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_salidas_almacen_inv",
+                "query": {
+                  "datasetName": "ds_inv_salidas",
+                  "parameters": [
+                    {
+                      "name": "almacen_inv",
+                      "keyword": "almacen_inv"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_top_salidas_almacen_inv",
+                "query": {
+                  "datasetName": "ds_inv_top_salidas",
+                  "parameters": [
+                    {
+                      "name": "almacen_inv",
+                      "keyword": "almacen_inv"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_valor_almacen_inv",
+                "query": {
+                  "datasetName": "ds_inv_valor",
+                  "parameters": [
+                    {
+                      "name": "almacen_inv",
+                      "keyword": "almacen_inv"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "almacen",
+                    "displayName": "Almacén",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "almacen_inv",
+                    "queryName": "param_ds_inv_agotamiento_almacen_inv"
+                  },
+                  {
+                    "parameterName": "almacen_inv",
+                    "queryName": "param_ds_inv_conceptos_almacen_inv"
+                  },
+                  {
+                    "parameterName": "almacen_inv",
+                    "queryName": "param_ds_inv_kpis_almacen_inv"
+                  },
+                  {
+                    "parameterName": "almacen_inv",
+                    "queryName": "param_ds_inv_salidas_almacen_inv"
+                  },
+                  {
+                    "parameterName": "almacen_inv",
+                    "queryName": "param_ds_inv_top_salidas_almacen_inv"
+                  },
+                  {
+                    "parameterName": "almacen_inv",
+                    "queryName": "param_ds_inv_valor_almacen_inv"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Almacén"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_inv_valor",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "valor",
+                  "displayName": "Stock valorizado (S/)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stock valorizado (S/)",
+                "showDescription": true,
+                "description": "Existencia por precio de compra"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_inv_productos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "fields": [
+                    {
+                      "name": "productos",
+                      "expression": "`productos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "productos",
+                  "displayName": "Productos con stock",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Productos con stock"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_inv_entradas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "fields": [
+                    {
+                      "name": "entradas",
+                      "expression": "`entradas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "entradas",
+                  "displayName": "Unidades que entraron",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unidades que entraron"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_inv_salidas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "fields": [
+                    {
+                      "name": "salidas",
+                      "expression": "`salidas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "salidas",
+                  "displayName": "Unidades que salieron",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Unidades que salieron"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_inv_valor",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_valor",
+                  "fields": [
+                    {
+                      "name": "almacen",
+                      "expression": "`almacen`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "valor",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Soles",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "almacen",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Dinero inmovilizado por almacén",
+                "showDescription": true,
+                "description": "Stock valorizado al cierre del rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_inv_salidas_semana",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_salidas",
+                  "fields": [
+                    {
+                      "name": "semana",
+                      "expression": "`semana`"
+                    },
+                    {
+                      "name": "concepto",
+                      "expression": "`concepto`"
+                    },
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Semana"
+                },
+                "y": {
+                  "fieldName": "unidades",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades"
+                },
+                "color": {
+                  "fieldName": "concepto",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Concepto"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Salidas por semana",
+                "showDescription": true,
+                "description": "Unidades que salieron según el concepto"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_inv_salidas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_top_salidas",
+                  "fields": [
+                    {
+                      "name": "producto",
+                      "expression": "`producto`"
+                    },
+                    {
+                      "name": "salidas",
+                      "expression": "`salidas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "salidas",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades"
+                },
+                "y": {
+                  "fieldName": "producto",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 productos con más salidas",
+                "showDescription": true,
+                "description": "Unidades que salieron en el rango"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_inv_conceptos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_conceptos",
+                  "fields": [
+                    {
+                      "name": "concepto",
+                      "expression": "`concepto`"
+                    },
+                    {
+                      "name": "movimiento",
+                      "expression": "`movimiento`"
+                    },
+                    {
+                      "name": "movimientos",
+                      "expression": "`movimientos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "movimientos",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Movimientos"
+                },
+                "y": {
+                  "fieldName": "concepto",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "movimiento",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Movimiento"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Movimientos por concepto",
+                "showDescription": true,
+                "description": "Documentos registrados; una distribución sale de un almacén y entra en otro"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 10,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "t_inv_agotamiento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_inv_agotamiento",
+                  "fields": [
+                    {
+                      "name": "producto",
+                      "expression": "`producto`"
+                    },
+                    {
+                      "name": "almacen",
+                      "expression": "`almacen`"
+                    },
+                    {
+                      "name": "existencia",
+                      "expression": "`existencia`"
+                    },
+                    {
+                      "name": "vendidas_30d",
+                      "expression": "`vendidas_30d`"
+                    },
+                    {
+                      "name": "dias_cobertura",
+                      "expression": "`dias_cobertura`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "producto",
+                    "displayName": "Producto"
+                  },
+                  {
+                    "fieldName": "almacen",
+                    "displayName": "Almacén"
+                  },
+                  {
+                    "fieldName": "existencia",
+                    "displayName": "Existencia"
+                  },
+                  {
+                    "fieldName": "vendidas_30d",
+                    "displayName": "Vendidas 30 días"
+                  },
+                  {
+                    "fieldName": "dias_cobertura",
+                    "displayName": "Días de cobertura"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Se agotan en menos de 30 días",
+                "showDescription": true,
+                "description": "Existencia al cierre del rango y ventas de sus últimos 30 días"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "alertas",
+      "displayName": "Vencimientos y stock",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_alertas",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Vencimientos y stock** · Estado actual del inventario al último corte completo. Solo aplica el filtro de sede; las fechas no cambian estas cifras.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_inventario_al",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alerta_kpis",
+                  "fields": [
+                    {
+                      "name": "inventario_al",
+                      "expression": "`inventario_al`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "inventario_al",
+                  "displayName": "Inventario al",
+                  "format": {
+                    "type": "date",
+                    "dateTimeFormat": "DD/MM/YYYY"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Inventario al",
+                "showDescription": true,
+                "description": "Último corte completo"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_con_alerta",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alerta_kpis",
+                  "fields": [
+                    {
+                      "name": "con_alerta",
+                      "expression": "`con_alerta`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "con_alerta",
+                  "displayName": "Con alerta",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Con alerta",
+                "showDescription": true,
+                "description": "Con ventas en 90 días"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_lotes_por_vencer",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alerta_kpis",
+                  "fields": [
+                    {
+                      "name": "lotes_por_vencer",
+                      "expression": "`lotes_por_vencer`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "lotes_por_vencer",
+                  "displayName": "Lotes por vencer",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Lotes por vencer",
+                "showDescription": true,
+                "description": "Menos de 90 días"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_lotes_vencidos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alerta_kpis",
+                  "fields": [
+                    {
+                      "name": "lotes_vencidos",
+                      "expression": "`lotes_vencidos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "lotes_vencidos",
+                  "displayName": "Lotes vencidos",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Lotes vencidos",
+                "showDescription": true,
+                "description": "Medicamentos con existencia"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_vencimientos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alerta_vencimientos",
+                  "fields": [
+                    {
+                      "name": "producto",
+                      "expression": "`producto`"
+                    },
+                    {
+                      "name": "riesgo",
+                      "expression": "`riesgo`"
+                    },
+                    {
+                      "name": "dias_restantes",
+                      "expression": "`dias_restantes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "dias_restantes",
+                  "scale": {
+                    "type": "quantitative",
+                    "domain": {
+                      "min": 0,
+                      "max": 180
+                    }
+                  },
+                  "displayName": "Días para vencer · Horizonte de 180 días"
+                },
+                "y": {
+                  "fieldName": "producto",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "riesgo",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Riesgo"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "mark": {
+                "size": 4
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Próximos vencimientos",
+                "showDescription": true,
+                "description": "Lote más próximo de cada medicamento"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_stock_minimo",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alerta_minimo",
+                  "fields": [
+                    {
+                      "name": "producto",
+                      "expression": "`producto`"
+                    },
+                    {
+                      "name": "serie",
+                      "expression": "`serie`"
+                    },
+                    {
+                      "name": "unidades",
+                      "expression": "`unidades`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "unidades",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Unidades"
+                },
+                "y": {
+                  "fieldName": "producto",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "serie",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Serie"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "mark": {
+                "size": 4
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Productos bajo stock mínimo",
+                "showDescription": true,
+                "description": "Disponible frente al mínimo"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_fechas",
+            "queries": [
+              {
+                "name": "param_ds_inv_agotamiento_fechas",
+                "query": {
+                  "datasetName": "ds_inv_agotamiento",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_conceptos_fechas",
+                "query": {
+                  "datasetName": "ds_inv_conceptos",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_salidas_fechas",
+                "query": {
+                  "datasetName": "ds_inv_salidas",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_top_salidas_fechas",
+                "query": {
+                  "datasetName": "ds_inv_top_salidas",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_valor_fechas",
+                "query": {
+                  "datasetName": "ds_inv_valor",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_dias_fechas",
+                "query": {
+                  "datasetName": "ds_vf_dias",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_semana_fechas",
+                "query": {
+                  "datasetName": "ds_vf_semana",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_top_fechas",
+                "query": {
+                  "datasetName": "ds_vf_top",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_inv_agotamiento_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_inv_conceptos_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_inv_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_inv_salidas_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_inv_top_salidas_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_inv_valor_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_vf_dias_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_vf_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_vf_semana_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_vf_top_fechas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_alerta_kpis_sede",
+                "query": {
+                  "datasetName": "ds_alerta_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_alerta_minimo_sede",
+                "query": {
+                  "datasetName": "ds_alerta_minimo",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_alerta_vencimientos_sede",
+                "query": {
+                  "datasetName": "ds_alerta_vencimientos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_agotamiento_sede",
+                "query": {
+                  "datasetName": "ds_inv_agotamiento",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_conceptos_sede",
+                "query": {
+                  "datasetName": "ds_inv_conceptos",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_kpis_sede",
+                "query": {
+                  "datasetName": "ds_inv_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_salidas_sede",
+                "query": {
+                  "datasetName": "ds_inv_salidas",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_top_salidas_sede",
+                "query": {
+                  "datasetName": "ds_inv_top_salidas",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_inv_valor_sede",
+                "query": {
+                  "datasetName": "ds_inv_valor",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_dias_sede",
+                "query": {
+                  "datasetName": "ds_vf_dias",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_kpis_sede",
+                "query": {
+                  "datasetName": "ds_vf_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_semana_sede",
+                "query": {
+                  "datasetName": "ds_vf_semana",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_vf_top_sede",
+                "query": {
+                  "datasetName": "ds_vf_top",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_alerta_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_alerta_minimo_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_alerta_vencimientos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_inv_agotamiento_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_inv_conceptos_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_inv_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_inv_salidas_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_inv_top_salidas_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_inv_valor_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_vf_dias_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_vf_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_vf_semana_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_vf_top_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

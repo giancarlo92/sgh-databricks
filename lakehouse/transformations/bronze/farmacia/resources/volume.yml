@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_farmacia:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: farmacia
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Farmacia de SGH

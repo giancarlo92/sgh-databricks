@@ -1,0 +1,51 @@
+resources:
+  volumes:
+    kafka:
+      name: kafka
+      catalog_name: bronze
+      schema_name: eventos
+      volume_type: MANAGED
+      comment: Mensajes tipo Kafka del simulador de eventos (hitos reales de las citas), una carpeta por tópico
+
+  jobs:
+    simulador:
+      name: SGH - Simulador de eventos
+      description: >-
+        Reproduce como mensajes tipo Kafka los hitos reales de las citas de Gold (fecha entre desde y hasta, vacíos = todas)
+        en bronze.eventos.kafka. Manual: envía eventos_por_ciclo mensajes cada intervalo_segundos durante duracion_minutos
+        y espera a que termine cada intervalo. Máximo 100 mensajes por segundo de intervalo.
+      max_concurrent_runs: 1
+      tags:
+        sgh_project: sgh-databricks
+        sgh_module: eventos
+      # Se cambian al ejecutar: Run now with different parameters.
+      parameters:
+        - {name: desde, default: ""}
+        - {name: hasta, default: ""}
+        - {name: solo_nuevos, default: "false"}   # true: solo los hitos que aún no están en Silver
+        - {name: intervalo_segundos, default: "30"}
+        - {name: eventos_por_ciclo, default: "100"}
+        - {name: duracion_minutos, default: "2"}
+        - {name: duplicados_pct, default: "2"}
+        - {name: atrasados_pct, default: "3"}
+        - {name: sql_dir, default: "${var.raiz_eventos}/sql"}
+        - {name: destino, default: /Volumes/bronze/eventos/kafka}
+      tasks:
+        - task_key: simular
+          notebook_task:
+            notebook_path: ../notebooks/simulador.py
+
+  pipelines:
+    eventos:
+      name: SGH - eventos
+      catalog: bronze
+      schema: eventos
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+      libraries:
+        - file:
+            path: ../sql/pipeline.sql

@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_cirugia:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: centro_quirurgico
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Centro Quirúrgico de SGH

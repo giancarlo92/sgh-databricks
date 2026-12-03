@@ -1,0 +1,17 @@
+{
+  "module": "configuracion",
+  "control_path": "/Volumes/bronze/configuracion/ingesta/docker",
+  "lotes_view": "configuracion_lotes_silver",
+  "quality_sql": [
+    "calidad.sql"
+  ],
+  "batch_sql": [
+    "cie10_catalog.sql",
+    "cie10_clinical_ophthalmological.sql",
+    "clinical_specialties.sql",
+    "procedure_catalog.sql",
+    "service_catalog.sql",
+    "cuarentena.sql"
+  ],
+  "requires_tables": []
+}

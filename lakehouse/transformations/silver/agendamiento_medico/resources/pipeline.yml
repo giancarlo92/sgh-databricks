@@ -1,0 +1,24 @@
+resources:
+  pipelines:
+    silver_agenda:
+      name: SGH - silver.agendamiento_medico
+      catalog: silver
+      schema: agendamiento_medico
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      edition: ADVANCED
+      configuration:
+        spark.sql.session.timeZone: UTC
+        sgh.silver.control_path: /Volumes/bronze/agendamiento_medico/ingesta/docker/agendamiento_medico
+      libraries:
+        - file:
+            path: ../sql/lotes.sql
+        - file:
+            path: ../sql/calidad.sql
+        - file:
+            path: ../sql/appointment_reschedules.sql
+        - file:
+            path: ../sql/appointments.sql
+        - file:
+            path: ../sql/physician_schedule_blocks.sql

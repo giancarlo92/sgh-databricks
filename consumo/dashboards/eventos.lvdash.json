@@ -1,0 +1,1417 @@
+{
+  "datasets": [
+    {
+      "name": "ds_ev_kpis",
+      "displayName": "Recorrido · indicadores",
+      "queryLines": [
+        "-- Llegaron: la llegada o cualquier paso de la atención. Coincide: el resultado de los eventos es el de la regla de\n",
+        "-- asistencia de Gold (vino si tuvo triaje, refracción, consulta o un cobro sin anular).\n",
+        "SELECT COUNT(*) AS citas,\n",
+        "       COUNT_IF(coalesce(llegada_at, triaje_at, refraccion_at, consulta_at) IS NOT NULL) AS llegaron,\n",
+        "       COUNT_IF(resultado = 'No asistió') AS no_asistieron,\n",
+        "       percentile_approx(minutos_llegada_a_triaje, 0.5) AS espera_triaje,\n",
+        "       percentile_approx(minutos_llegada_a_consulta, 0.5) AS espera_consulta,\n",
+        "       try_divide(COUNT_IF(coincide_con_sgh), COUNT(*)) AS coincide\n",
+        "FROM gold.eventos.recorrido_citas\n",
+        "WHERE fecha_cita BETWEEN :fechas.min AND :fechas.max AND (:sede = 'Todas' OR sede = :sede)"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ev_recorrido",
+      "displayName": "Recorrido · pasos del paciente",
+      "queryLines": [
+        "-- Cada paso es parte del anterior: reservaron, llegaron (la llegada o cualquier paso de la atención) y terminaron la\n",
+        "-- consulta. Llegaron y Terminaron la consulta se parten en con triaje y sin triaje registrado: varios servicios (OCT,\n",
+        "-- retina, procedimientos) no registran el triaje en SGH y hay consultas sin triaje. El triaje no es un paso aparte\n",
+        "-- para que ningún paso supere al anterior.\n",
+        "SELECT paso, triaje, pacientes\n",
+        "FROM (\n",
+        "  SELECT COUNT(*) AS reservaron,\n",
+        "         COUNT_IF(llego AND triaje_at IS NOT NULL) AS llegaron_con_triaje,\n",
+        "         COUNT_IF(llego AND triaje_at IS NULL) AS llegaron_sin_triaje,\n",
+        "         COUNT_IF(consulta_at IS NOT NULL AND triaje_at IS NOT NULL) AS consulta_con_triaje,\n",
+        "         COUNT_IF(consulta_at IS NOT NULL AND triaje_at IS NULL) AS consulta_sin_triaje\n",
+        "  FROM (SELECT *, coalesce(llegada_at, triaje_at, refraccion_at, consulta_at) IS NOT NULL AS llego\n",
+        "        FROM gold.eventos.recorrido_citas\n",
+        "        WHERE fecha_cita BETWEEN :fechas.min AND :fechas.max AND (:sede = 'Todas' OR sede = :sede))\n",
+        ")\n",
+        "LATERAL VIEW stack(5,\n",
+        "  '1 Reservaron', 'Reservaron', reservaron,\n",
+        "  '2 Llegaron', 'Con triaje', llegaron_con_triaje,\n",
+        "  '2 Llegaron', 'Sin triaje registrado', llegaron_sin_triaje,\n",
+        "  '3 Terminaron la consulta', 'Con triaje', consulta_con_triaje,\n",
+        "  '3 Terminaron la consulta', 'Sin triaje registrado', consulta_sin_triaje\n",
+        ") pasos AS paso, triaje, pacientes"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ev_resultado",
+      "displayName": "Recorrido · cómo terminan las citas",
+      "queryLines": [
+        "SELECT resultado, COUNT(*) AS citas\n",
+        "FROM gold.eventos.recorrido_citas\n",
+        "WHERE fecha_cita BETWEEN :fechas.min AND :fechas.max AND (:sede = 'Todas' OR sede = :sede)\n",
+        "GROUP BY resultado"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ev_dias",
+      "displayName": "Recorrido · citas por día",
+      "queryLines": [
+        "SELECT fecha_cita AS fecha, resultado, COUNT(*) AS citas\n",
+        "FROM gold.eventos.recorrido_citas\n",
+        "WHERE fecha_cita BETWEEN :fechas.min AND :fechas.max AND (:sede = 'Todas' OR sede = :sede)\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ev_espera_sede",
+      "displayName": "Recorrido · espera por sede",
+      "queryLines": [
+        "-- Mediana de cada tramo: de la llegada al triaje y del triaje a la consulta.\n",
+        "SELECT sede, tramo, minutos\n",
+        "FROM (\n",
+        "  SELECT sede, percentile_approx(minutos_llegada_a_triaje, 0.5) AS hasta_triaje,\n",
+        "         percentile_approx(minutos_triaje_a_consulta, 0.5) AS hasta_consulta\n",
+        "  FROM gold.eventos.recorrido_citas\n",
+        "  WHERE fecha_cita BETWEEN :fechas.min AND :fechas.max AND (:sede = 'Todas' OR sede = :sede)\n",
+        "    AND consulta_at IS NOT NULL\n",
+        "  GROUP BY sede\n",
+        ")\n",
+        "LATERAL VIEW stack(2, '1 Hasta el triaje', hasta_triaje, '2 Del triaje a la consulta', hasta_consulta) t AS tramo, minutos"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_ev_pacientes",
+      "displayName": "Pacientes · últimas citas",
+      "queryLines": [
+        "SELECT r.fecha_cita AS fecha, r.sede, p.paciente, m.nombre AS medico,\n",
+        "       coalesce(date_format(from_utc_timestamp(r.llegada_at, 'America/Lima'), 'HH:mm'), '—') AS llego,\n",
+        "       coalesce(date_format(from_utc_timestamp(r.triaje_at, 'America/Lima'), 'HH:mm'), '—') AS triaje,\n",
+        "       coalesce(date_format(from_utc_timestamp(r.consulta_at, 'America/Lima'), 'HH:mm'), '—') AS consulta,\n",
+        "       r.resultado, CASE WHEN r.pago_en_caja THEN 'Sí' ELSE 'No' END AS pago,\n",
+        "       r.estado_sgh\n",
+        "FROM gold.eventos.recorrido_citas r\n",
+        "LEFT JOIN gold.admision.dim_paciente p ON p.afiliacion_id = r.afiliacion_id\n",
+        "LEFT JOIN gold.personal.dim_profesional m ON m.profesional_id = r.profesional_id\n",
+        "WHERE r.fecha_cita BETWEEN :fechas.min AND :fechas.max AND (:sede = 'Todas' OR r.sede = :sede)\n",
+        "ORDER BY greatest(r.reserva_at, r.llegada_at, r.triaje_at, r.consulta_at, r.cancelacion_at, r.ausencia_at) DESC\n",
+        "LIMIT 300"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "recorrido",
+      "displayName": "Recorrido",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_recorrido",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Eventos en vivo** · Cada cita llega como eventos: reserva, llegada, triaje y consulta. Este tablero no se actualiza solo: pulsa ↻ (arriba a la derecha) para ver lo último que llegó o para verlo vacío después de vaciar los eventos. Coincide con SGH: los eventos dicen lo mismo que SGH sobre si el paciente vino (triaje, refracción, consulta o un pago en caja).\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_citas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "fields": [
+                    {
+                      "name": "citas",
+                      "expression": "`citas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "citas",
+                  "displayName": "Citas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_llegaron",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "fields": [
+                    {
+                      "name": "llegaron",
+                      "expression": "`llegaron`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "llegaron",
+                  "displayName": "Llegaron",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Llegaron"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_ausentes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "fields": [
+                    {
+                      "name": "no_asistieron",
+                      "expression": "`no_asistieron`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "no_asistieron",
+                  "displayName": "No asistieron",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "No asistieron"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_triaje",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "fields": [
+                    {
+                      "name": "espera_triaje",
+                      "expression": "`espera_triaje`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "espera_triaje",
+                  "displayName": "Minutos hasta el triaje",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Minutos hasta el triaje"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_consulta",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "fields": [
+                    {
+                      "name": "espera_consulta",
+                      "expression": "`espera_consulta`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "espera_consulta",
+                  "displayName": "Minutos hasta la consulta",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Minutos hasta la consulta"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_coincide",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "fields": [
+                    {
+                      "name": "coincide",
+                      "expression": "`coincide`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "coincide",
+                  "displayName": "Coincide con SGH",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Coincide con SGH"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_recorrido",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_recorrido",
+                  "fields": [
+                    {
+                      "name": "paso",
+                      "expression": "`paso`"
+                    },
+                    {
+                      "name": "triaje",
+                      "expression": "`triaje`"
+                    },
+                    {
+                      "name": "pacientes",
+                      "expression": "`pacientes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "pacientes",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Pacientes",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "paso",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "triaje",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Reservaron",
+                        "color": "#888780"
+                      },
+                      {
+                        "value": "Con triaje",
+                        "color": "#185FA5"
+                      },
+                      {
+                        "value": "Sin triaje registrado",
+                        "color": "#EF9F27"
+                      }
+                    ]
+                  },
+                  "displayName": "Triaje"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Recorrido del paciente",
+                "showDescription": true,
+                "description": "Cuántos llegan a cada paso. En naranja, sin triaje registrado: varios servicios no lo registran en SGH"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_resultado",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_resultado",
+                  "fields": [
+                    {
+                      "name": "resultado",
+                      "expression": "`resultado`"
+                    },
+                    {
+                      "name": "citas",
+                      "expression": "`citas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "citas",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": " ",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "resultado",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Atendida",
+                        "color": "#1D9E75"
+                      },
+                      {
+                        "value": "No asistió",
+                        "color": "#D85A30"
+                      },
+                      {
+                        "value": "Llegó, sin consulta",
+                        "color": "#EF9F27"
+                      },
+                      {
+                        "value": "Cancelada",
+                        "color": "#888780"
+                      },
+                      {
+                        "value": "Reservada",
+                        "color": "#85B7EB"
+                      }
+                    ]
+                  },
+                  "displayName": "Resultado"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "¿Cómo terminan las citas?",
+                "showDescription": true,
+                "description": "Reservada: su día aún no llega"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_dias",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_dias",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "resultado",
+                      "expression": "`resultado`"
+                    },
+                    {
+                      "name": "citas",
+                      "expression": "`citas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "fecha",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "citas",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Citas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "resultado",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Atendida",
+                        "color": "#1D9E75"
+                      },
+                      {
+                        "value": "No asistió",
+                        "color": "#D85A30"
+                      },
+                      {
+                        "value": "Llegó, sin consulta",
+                        "color": "#EF9F27"
+                      },
+                      {
+                        "value": "Cancelada",
+                        "color": "#888780"
+                      },
+                      {
+                        "value": "Reservada",
+                        "color": "#85B7EB"
+                      }
+                    ]
+                  },
+                  "displayName": "Resultado"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citas por día",
+                "showDescription": true,
+                "description": "Según cómo terminaron"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_espera",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_espera_sede",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    },
+                    {
+                      "name": "tramo",
+                      "expression": "`tramo`"
+                    },
+                    {
+                      "name": "minutos",
+                      "expression": "`minutos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "minutos",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Minutos",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "sede",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "color": {
+                  "fieldName": "tramo",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 Hasta el triaje",
+                        "color": "#85B7EB"
+                      },
+                      {
+                        "value": "2 Del triaje a la consulta",
+                        "color": "#185FA5"
+                      }
+                    ]
+                  },
+                  "displayName": "Tramo"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Espera por sede",
+                "showDescription": true,
+                "description": "Minutos típicos de los pacientes atendidos (la mitad espera menos)"
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "pacientes",
+      "displayName": "Pacientes",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_pacientes",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Pacientes** · Las 300 citas con el paso más reciente, con la hora de cada paso y lo que dice SGH de la misma cita.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "t_pacientes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_ev_pacientes",
+                  "fields": [
+                    {
+                      "name": "fecha",
+                      "expression": "`fecha`"
+                    },
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    },
+                    {
+                      "name": "paciente",
+                      "expression": "`paciente`"
+                    },
+                    {
+                      "name": "medico",
+                      "expression": "`medico`"
+                    },
+                    {
+                      "name": "llego",
+                      "expression": "`llego`"
+                    },
+                    {
+                      "name": "triaje",
+                      "expression": "`triaje`"
+                    },
+                    {
+                      "name": "consulta",
+                      "expression": "`consulta`"
+                    },
+                    {
+                      "name": "resultado",
+                      "expression": "`resultado`"
+                    },
+                    {
+                      "name": "pago",
+                      "expression": "`pago`"
+                    },
+                    {
+                      "name": "estado_sgh",
+                      "expression": "`estado_sgh`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "fecha",
+                    "displayName": "Fecha"
+                  },
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede"
+                  },
+                  {
+                    "fieldName": "paciente",
+                    "displayName": "Paciente"
+                  },
+                  {
+                    "fieldName": "medico",
+                    "displayName": "Médico"
+                  },
+                  {
+                    "fieldName": "llego",
+                    "displayName": "Llegó"
+                  },
+                  {
+                    "fieldName": "triaje",
+                    "displayName": "Triaje"
+                  },
+                  {
+                    "fieldName": "consulta",
+                    "displayName": "Consulta"
+                  },
+                  {
+                    "fieldName": "resultado",
+                    "displayName": "Resultado"
+                  },
+                  {
+                    "fieldName": "pago",
+                    "displayName": "Pagó en caja"
+                  },
+                  {
+                    "fieldName": "estado_sgh",
+                    "displayName": "Estado en SGH"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Últimas citas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 20
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_fechas",
+            "queries": [
+              {
+                "name": "param_ds_ev_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_recorrido_fechas",
+                "query": {
+                  "datasetName": "ds_ev_recorrido",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_resultado_fechas",
+                "query": {
+                  "datasetName": "ds_ev_resultado",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_dias_fechas",
+                "query": {
+                  "datasetName": "ds_ev_dias",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_espera_sede_fechas",
+                "query": {
+                  "datasetName": "ds_ev_espera_sede",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_pacientes_fechas",
+                "query": {
+                  "datasetName": "ds_ev_pacientes",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ev_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ev_recorrido_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ev_resultado_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ev_dias_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ev_espera_sede_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_ev_pacientes_fechas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_kpis_sede",
+                "query": {
+                  "datasetName": "ds_ev_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_recorrido_sede",
+                "query": {
+                  "datasetName": "ds_ev_recorrido",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_resultado_sede",
+                "query": {
+                  "datasetName": "ds_ev_resultado",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_dias_sede",
+                "query": {
+                  "datasetName": "ds_ev_dias",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_espera_sede_sede",
+                "query": {
+                  "datasetName": "ds_ev_espera_sede",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_ev_pacientes_sede",
+                "query": {
+                  "datasetName": "ds_ev_pacientes",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ev_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ev_recorrido_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ev_resultado_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ev_dias_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ev_espera_sede_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_ev_pacientes_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

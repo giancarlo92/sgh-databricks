@@ -1,0 +1,1025 @@
+{
+  "datasets": [
+    {
+      "name": "ds_au_anticipacion",
+      "displayName": "Ausencias · por anticipación",
+      "queryLines": [
+        "-- Tasa de ausencia según los días entre la reserva y la cita. Mismas citas que ds_au_kpis.\n",
+        "WITH periodo AS (\n",
+        "  SELECT GREATEST(CAST(:fechas.min AS DATE), DATE'2026-08-01') AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.cita_id, c.afiliacion_id, c.fecha_programada, COALESCE(c.especialidad, 'Sin especialidad') AS especialidad,\n",
+        "         c.dias_anticipacion, CASE WHEN c.es_ausencia THEN 1 ELSE 0 END AS ausencia\n",
+        "  FROM gold.agendamiento_medico.asistencia_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.es_cerrada AND NOT c.es_cancelada AND c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT CASE WHEN dias_anticipacion <= 0 THEN '1 Mismo día' WHEN dias_anticipacion <= 2 THEN '2 1 a 2 días'\n",
+        "            WHEN dias_anticipacion <= 7 THEN '3 3 a 7 días' ELSE '4 Más de 7 días' END AS anticipacion,\n",
+        "       AVG(ausencia) AS tasa_ausencia\n",
+        "FROM citas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_au_historial",
+      "displayName": "Ausencias · por historial",
+      "queryLines": [
+        "-- Tasa de ausencia según el historial del paciente: la fila de la feature table vigente el día de la cita.\n",
+        "-- Mismas citas que ds_au_kpis.\n",
+        "WITH periodo AS (\n",
+        "  SELECT GREATEST(CAST(:fechas.min AS DATE), DATE'2026-08-01') AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.cita_id, c.afiliacion_id, c.fecha_programada, COALESCE(c.especialidad, 'Sin especialidad') AS especialidad,\n",
+        "         c.dias_anticipacion, CASE WHEN c.es_ausencia THEN 1 ELSE 0 END AS ausencia\n",
+        "  FROM gold.agendamiento_medico.asistencia_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.es_cerrada AND NOT c.es_cancelada AND c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), con_historial AS (\n",
+        "  SELECT c.*, f.citas_previas, f.ausencias_previas\n",
+        "  FROM citas c\n",
+        "  LEFT JOIN gold.agendamiento_medico.features_asistencia_paciente f\n",
+        "    ON f.afiliacion_id = c.afiliacion_id AND f.fecha_corte <= c.fecha_programada\n",
+        "  QUALIFY ROW_NUMBER() OVER (PARTITION BY c.cita_id ORDER BY f.fecha_corte DESC NULLS LAST) = 1\n",
+        ")\n",
+        "SELECT CASE WHEN COALESCE(citas_previas, 0) = 0 THEN '1 Sin citas previas'\n",
+        "            WHEN ausencias_previas = 0 THEN '2 Nunca faltó' ELSE '3 Ya faltó' END AS historial,\n",
+        "       AVG(ausencia) AS tasa_ausencia\n",
+        "FROM con_historial GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_au_kpis",
+      "displayName": "Ausencias · indicadores",
+      "queryLines": [
+        "-- Citas cerradas y no canceladas de gold.agendamiento_medico.asistencia_citas, desde el 1 de agosto de 2026: antes la\n",
+        "-- historia es generada (copia días reales) y la primera semana de SGH no registraba bien las atenciones. Ausencia =\n",
+        "-- sin triaje, refracción, consulta ni cobro sin anular de la cuenta de la cita: la regla única de Gold\n",
+        "-- (lakehouse/transformations/gold/sql/features.sql). Las demás consultas ds_au_* usan las mismas citas.\n",
+        "WITH periodo AS (\n",
+        "  SELECT GREATEST(CAST(:fechas.min AS DATE), DATE'2026-08-01') AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.cita_id, c.afiliacion_id, c.fecha_programada, COALESCE(c.especialidad, 'Sin especialidad') AS especialidad,\n",
+        "         c.dias_anticipacion, CASE WHEN c.es_ausencia THEN 1 ELSE 0 END AS ausencia\n",
+        "  FROM gold.agendamiento_medico.asistencia_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.es_cerrada AND NOT c.es_cancelada AND c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT COUNT(*) AS citas, SUM(ausencia) AS ausencias, AVG(ausencia) AS tasa_ausencia,\n",
+        "       AVG(CASE WHEN dias_anticipacion <= 0 THEN 1 ELSE 0 END) AS reservadas_mismo_dia\n",
+        "FROM citas"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_au_mes",
+      "displayName": "Ausencias · por mes",
+      "queryLines": [
+        "-- Tasa de ausencia por mes de la cita. Mismas citas que ds_au_kpis.\n",
+        "WITH periodo AS (\n",
+        "  SELECT GREATEST(CAST(:fechas.min AS DATE), DATE'2026-08-01') AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.cita_id, c.afiliacion_id, c.fecha_programada, COALESCE(c.especialidad, 'Sin especialidad') AS especialidad,\n",
+        "         c.dias_anticipacion, CASE WHEN c.es_ausencia THEN 1 ELSE 0 END AS ausencia\n",
+        "  FROM gold.agendamiento_medico.asistencia_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.es_cerrada AND NOT c.es_cancelada AND c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        ")\n",
+        "SELECT trunc(fecha_programada, 'MM') AS mes, AVG(ausencia) AS tasa_ausencia\n",
+        "FROM citas GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_au_servicio",
+      "displayName": "Ausencias · por servicio",
+      "queryLines": [
+        "-- Tasa de ausencia de los 6 servicios con más citas; el resto va en Otros servicios. Mismas citas que ds_au_kpis.\n",
+        "WITH periodo AS (\n",
+        "  SELECT GREATEST(CAST(:fechas.min AS DATE), DATE'2026-08-01') AS ini,\n",
+        "         date_add(CAST(:fechas.max AS DATE), 1) AS fin\n",
+        "), citas AS (\n",
+        "  SELECT c.cita_id, c.afiliacion_id, c.fecha_programada, COALESCE(c.especialidad, 'Sin especialidad') AS especialidad,\n",
+        "         c.dias_anticipacion, CASE WHEN c.es_ausencia THEN 1 ELSE 0 END AS ausencia\n",
+        "  FROM gold.agendamiento_medico.asistencia_citas c CROSS JOIN periodo\n",
+        "  LEFT JOIN gold.configuracion.dim_sede s ON s.sede_id = c.sede_id\n",
+        "  WHERE c.es_cerrada AND NOT c.es_cancelada AND c.fecha_programada >= periodo.ini AND c.fecha_programada < periodo.fin\n",
+        "    AND (:sede = 'Todas' OR s.nombre = :sede)\n",
+        "), principales AS (\n",
+        "  SELECT especialidad FROM citas GROUP BY especialidad ORDER BY COUNT(*) DESC LIMIT 6\n",
+        ")\n",
+        "SELECT CASE WHEN p.especialidad IS NOT NULL THEN c.especialidad ELSE 'Otros servicios' END AS servicio,\n",
+        "       AVG(c.ausencia) AS tasa_ausencia\n",
+        "FROM citas c LEFT JOIN principales p ON p.especialidad = c.especialidad\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "fechas",
+          "keyword": "fechas",
+          "dataType": "DATE",
+          "complexType": "RANGE",
+          "defaultSelection": {
+            "range": {
+              "dataType": "DATE",
+              "min": {
+                "value": "2026-01-01"
+              },
+              "max": {
+                "value": "2027-12-31"
+              }
+            }
+          }
+        },
+        {
+          "displayName": "sede",
+          "keyword": "sede",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Todas"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ds_opt_sedes",
+      "displayName": "Sedes",
+      "queryLines": [
+        "SELECT 'Todas' AS sede UNION ALL SELECT nombre FROM gold.configuracion.dim_sede"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "ausencias",
+      "displayName": "Ausencias",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "nota_ausencias",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Ausencias** · Citas no canceladas cuyo día ya pasó. Falta quien no tuvo triaje, refracción, consulta ni cobro de su cita.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "k_au_citas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_kpis",
+                  "fields": [
+                    {
+                      "name": "citas",
+                      "expression": "`citas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "citas",
+                  "displayName": "Citas",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Citas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_au_ausencias",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_kpis",
+                  "fields": [
+                    {
+                      "name": "ausencias",
+                      "expression": "`ausencias`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ausencias",
+                  "displayName": "Ausencias",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ausencias"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 1,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_au_tasa",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_kpis",
+                  "fields": [
+                    {
+                      "name": "tasa_ausencia",
+                      "expression": "`tasa_ausencia`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "tasa_ausencia",
+                  "displayName": "De ausencia",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "De ausencia",
+                "showDescription": true,
+                "description": "Ausencias sobre citas"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "k_au_mismo_dia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_kpis",
+                  "fields": [
+                    {
+                      "name": "reservadas_mismo_dia",
+                      "expression": "`reservadas_mismo_dia`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "reservadas_mismo_dia",
+                  "displayName": "Reservadas el mismo día",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Reservadas el mismo día",
+                "showDescription": true,
+                "description": "Citas creadas el mismo día de la cita"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "g_au_servicio",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_servicio",
+                  "fields": [
+                    {
+                      "name": "servicio",
+                      "expression": "`servicio`"
+                    },
+                    {
+                      "name": "tasa_ausencia",
+                      "expression": "`tasa_ausencia`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "tasa_ausencia",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Ausencia",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "servicio",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": " "
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ausencia por servicio",
+                "showDescription": true,
+                "description": "Los 6 servicios con más citas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_au_mes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_mes",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "tasa_ausencia",
+                      "expression": "`tasa_ausencia`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "tasa_ausencia",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Ausencia",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ausencia por mes",
+                "showDescription": true,
+                "description": "Porcentaje de citas sin asistencia"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "g_au_historial",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_historial",
+                  "fields": [
+                    {
+                      "name": "historial",
+                      "expression": "`historial`"
+                    },
+                    {
+                      "name": "tasa_ausencia",
+                      "expression": "`tasa_ausencia`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "historial",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "tasa_ausencia",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Ausencia",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Según su historial",
+                "showDescription": true,
+                "description": "Ausencias previas del paciente antes de la cita"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "g_au_anticipacion",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_au_anticipacion",
+                  "fields": [
+                    {
+                      "name": "anticipacion",
+                      "expression": "`anticipacion`"
+                    },
+                    {
+                      "name": "tasa_ausencia",
+                      "expression": "`tasa_ausencia`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "anticipacion",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "displayName": " "
+                },
+                "y": {
+                  "fieldName": "tasa_ausencia",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Ausencia",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Según la anticipación",
+                "showDescription": true,
+                "description": "Días entre la reserva y la cita"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 10,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtros",
+      "displayName": "Filtros",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_fechas",
+            "queries": [
+              {
+                "name": "param_ds_au_anticipacion_fechas",
+                "query": {
+                  "datasetName": "ds_au_anticipacion",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_historial_fechas",
+                "query": {
+                  "datasetName": "ds_au_historial",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_kpis_fechas",
+                "query": {
+                  "datasetName": "ds_au_kpis",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_mes_fechas",
+                "query": {
+                  "datasetName": "ds_au_mes",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_servicio_fechas",
+                "query": {
+                  "datasetName": "ds_au_servicio",
+                  "parameters": [
+                    {
+                      "name": "fechas",
+                      "keyword": "fechas"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_au_anticipacion_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_au_historial_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_au_kpis_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_au_mes_fechas"
+                  },
+                  {
+                    "parameterName": "fechas",
+                    "queryName": "param_ds_au_servicio_fechas"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fechas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_sede",
+            "queries": [
+              {
+                "name": "opciones",
+                "query": {
+                  "datasetName": "ds_opt_sedes",
+                  "fields": [
+                    {
+                      "name": "sede",
+                      "expression": "`sede`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_anticipacion_sede",
+                "query": {
+                  "datasetName": "ds_au_anticipacion",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_historial_sede",
+                "query": {
+                  "datasetName": "ds_au_historial",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_kpis_sede",
+                "query": {
+                  "datasetName": "ds_au_kpis",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_mes_sede",
+                "query": {
+                  "datasetName": "ds_au_mes",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_ds_au_servicio_sede",
+                "query": {
+                  "datasetName": "ds_au_servicio",
+                  "parameters": [
+                    {
+                      "name": "sede",
+                      "keyword": "sede"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sede",
+                    "displayName": "Sede",
+                    "queryName": "opciones"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_au_anticipacion_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_au_historial_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_au_kpis_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_au_mes_sede"
+                  },
+                  {
+                    "parameterName": "sede",
+                    "queryName": "param_ds_au_servicio_sede"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sede"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

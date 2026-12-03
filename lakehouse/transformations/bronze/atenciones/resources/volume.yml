@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    entrada_atenciones:
+      name: ingesta
+      catalog_name: bronze
+      schema_name: atenciones
+      volume_type: MANAGED
+      comment: Lotes de entrada del módulo Atenciones de SGH

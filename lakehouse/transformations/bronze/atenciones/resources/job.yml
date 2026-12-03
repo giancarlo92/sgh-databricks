@@ -1,0 +1,53 @@
+resources:
+  jobs:
+    cargar_atenciones:
+      name: SGH - Ingesta bronze.atenciones
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        sgh_module: atenciones
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: solicitar_lotes
+          timeout_seconds: 480
+          max_retries: 1
+          min_retry_interval_millis: 10000
+          notebook_task:
+            notebook_path: ../../_shared/notebooks/lote.py
+            base_parameters:
+              module: atenciones
+              table_keys: ${var.claves_atenciones}
+              legacy_receipt_tables: ${var.recibos_atenciones}
+              action: solicitar
+              run_id: "{{job.run_id}}"
+              ingress_volume: /Volumes/bronze/atenciones/ingesta
+        - task_key: cargar_bronce
+          depends_on:
+            - task_key: solicitar_lotes
+          max_retries: 1
+          min_retry_interval_millis: 10000
+          notebook_task:
+            notebook_path: ../../_shared/notebooks/lote.py
+            base_parameters:
+              module: atenciones
+              table_keys: ${var.claves_atenciones}
+              legacy_receipt_tables: ${var.recibos_atenciones}
+              action: cargar
+              modo: lote
+              run_id: "{{job.run_id}}"
+              ingress_volume: /Volumes/bronze/atenciones/ingesta
+              sql_directory: ${var.raiz_bronze}/atenciones/sql
+        - task_key: confirmar_lotes
+          depends_on:
+            - task_key: cargar_bronce
+          max_retries: 1
+          min_retry_interval_millis: 10000
+          notebook_task:
+            notebook_path: ../../_shared/notebooks/lote.py
+            base_parameters:
+              module: atenciones
+              table_keys: ${var.claves_atenciones}
+              legacy_receipt_tables: ${var.recibos_atenciones}
+              action: confirmar
+              run_id: "{{job.run_id}}"
+              ingress_volume: /Volumes/bronze/atenciones/ingesta
