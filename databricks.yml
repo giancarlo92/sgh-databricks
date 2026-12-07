@@ -92,10 +92,27 @@ variables:
     default: ${resources.jobs.pronosticos.id}
   motivos:
     default: ${resources.jobs.motivos.id}
+  asistente:
+    description: Job SGH - Asistente. Solo en las cuentas propias, donde se despliega aparte (lakehouse/asistente)
+    default: "" # sin uso fuera de las cuentas propias
 
 targets:
-  # Los datos llegan de la base por el conector de la base. Es lo que ya dicen los jobs: no cambia nada.
-  base: {}
+  # Los datos llegan de la base por el conector de la base. Es lo que ya dicen los jobs.
+  # Aquí la carga completa también pone al día el asistente, que lee los datos reales.
+  base:
+    variables:
+      asistente:
+        lookup:
+          job: SGH - Asistente
+    resources:
+      jobs:
+        carga_completa:
+          tasks:
+            - task_key: asistente
+              depends_on:
+                - task_key: motivos
+              run_job_task:
+                job_id: ${var.asistente}
 
   sintetico:
     default: true

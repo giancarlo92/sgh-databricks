@@ -4,7 +4,7 @@ Un solo job, **SGH - Carga completa**, carga todo en orden. Es manual: no tiene 
 
 ## Pasos
 
-Son 21 tareas en serie.
+Son 21 tareas en serie. En las cuentas propias son 22: al final corre también el asistente.
 
 | Paso | Tareas | Qué ejecuta |
 | --- | ---: | --- |
@@ -15,6 +15,7 @@ Son 21 tareas en serie.
 | Gold | 1 | El pipeline `SGH - gold` |
 | Pronósticos | 1 | El job `SGH - Pronósticos` |
 | Motivos | 1 | El job `SGH - Motivos de consulta` |
+| Asistente | 1 | Solo en las cuentas propias: el job [`SGH - Asistente`](../asistente/README.md), que pone al día sus textos y buscadores |
 
 Los módulos van en este orden: configuración, personal, admisión, agendamiento médico, atenciones, centro quirúrgico, economía y farmacia.
 

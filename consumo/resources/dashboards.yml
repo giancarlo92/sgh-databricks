@@ -1,5 +1,5 @@
-# Permisos por rol: los grupos del workspace los crea y sincroniza el job SGH - Seguridad (lakehouse/gobierno) a partir
-# de gold.seguridad.usuarios. El administrador es el dueño de los dashboards y ve todos.
+# Permisos por rol: los grupos del workspace sgh_* los crea scripts/desplegar.py y sus miembros se agregan a mano en
+# Settings, según el rol de gold.seguridad.usuarios (lakehouse/gobierno). El administrador es el dueño de los dashboards y ve todos.
 # Sin credenciales incrustadas, cada persona consulta con su usuario y le aplican sus máscaras.
 resources:
   dashboards:

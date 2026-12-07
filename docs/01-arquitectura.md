@@ -87,4 +87,4 @@ El conector copia todas las columnas del contrato, sin recortar. Bronze y Silver
 
 ## Un solo despliegue
 
-Un [`databricks.yml`](../databricks.yml) en la raíz reúne los recursos de todas las carpetas. Tiene un solo destino, `sintetico`. No lleva la dirección de ninguna cuenta: la toma del perfil o de las variables `DATABRICKS_HOST` y `DATABRICKS_TOKEN`. [Desplegar](desplegar.md)
+Un [`databricks.yml`](../databricks.yml) en la raíz reúne los recursos de todas las carpetas. Tiene dos destinos: `sintetico`, con datos inventados, para cualquier cuenta, y `base`, solo para las cuentas propias; `scripts/desplegar.py` elige según la cuenta. No lleva la dirección de ninguna cuenta: la toma del perfil o de las variables `DATABRICKS_HOST` y `DATABRICKS_TOKEN`. [Desplegar](desplegar.md)

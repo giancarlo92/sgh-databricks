@@ -26,11 +26,12 @@ Cada una dice qué hace una parte, qué entra y qué sale, sus reglas y cómo se
 | [Gobierno](specs/gobierno.md) | Roles, máscaras y permisos |
 | [Eventos](specs/eventos.md) | Citas y atenciones como eventos |
 | [Pronósticos](specs/pronosticos.md) | Torneo de modelos |
+| [Asistente](specs/asistente.md) | Preguntas del personal, con fuentes |
 | [Consumo y Genie](specs/consumo-y-genie.md) | Dashboards y preguntas en español |
 | [Despliegue](specs/despliegue.md) | El comando, el candado y GitHub Actions |
 
 ## Junto al código
 
 - [Bronze](../lakehouse/transformations/bronze/README.md) · [Gold](../lakehouse/transformations/gold/README.md) · [Eventos](../lakehouse/transformations/eventos/README.md)
-- [Gobierno](../lakehouse/gobierno/README.md) · [Pronósticos](../lakehouse/predicciones/README.md) · [Orquestación](../lakehouse/orquestacion/README.md)
+- [Gobierno](../lakehouse/gobierno/README.md) · [Pronósticos](../lakehouse/predicciones/README.md) · [Asistente](../lakehouse/asistente/README.md) · [Orquestación](../lakehouse/orquestacion/README.md)
 - [Consumo](../consumo/README.md) · [Benchmark de Genie](../consumo/genie_benchmark.md)

@@ -1,0 +1,71 @@
+resources:
+  jobs:
+    textos_asistente:
+      name: SGH - Asistente
+      description: >-
+        Arma los textos que lee el asistente y pone al día sus tres buscadores.
+        No tiene horario: se ejecuta a demanda.
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      tags:
+        sgh_project: sgh-databricks
+      tasks:
+        - task_key: manual
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/manual.sql
+        - task_key: textos
+          depends_on:
+            - task_key: manual
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/textos.sql
+        - task_key: datos
+          depends_on:
+            - task_key: textos
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/datos.sql
+        - task_key: reglas
+          depends_on:
+            - task_key: datos
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/reglas.sql
+        - task_key: buscadores
+          depends_on:
+            - task_key: reglas
+          notebook_task:
+            notebook_path: ../notebooks/buscadores.py
+        - task_key: permisos
+          depends_on:
+            - task_key: buscadores
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../sql/permisos.sql
+            parameters:
+              app: ${resources.apps.asistente.service_principal_client_id}
+
+  apps:
+    asistente:
+      name: sgh-asistente
+      description: Asistente del personal. Responde con sus fuentes. No ve pacientes ni cambia datos.
+      source_code_path: ../app
+      resources:
+        - name: warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: modelo
+          serving_endpoint:
+            name: ${var.modelo}
+            permission: CAN_QUERY
+        - name: borrador
+          serving_endpoint:
+            name: ${var.modelo_borrador}
+            permission: CAN_QUERY

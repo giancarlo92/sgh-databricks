@@ -1,0 +1,3 @@
+databricks-sdk>=0.60
+langgraph>=1.0
+streamlit>=1.40

@@ -1,0 +1,23 @@
+bundle:
+  name: sgh-databricks-asistente
+  engine: direct
+
+include:
+  - resources/*.yml
+
+variables:
+  warehouse_id:
+    description: SQL warehouse que arma los textos y responde las consultas del asistente. Free Edition trae uno con este nombre
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  modelo:
+    description: Modelo que entiende la pregunta y corrige la respuesta
+    default: databricks-gpt-oss-120b
+  modelo_borrador:
+    description: Modelo rápido que escribe el borrador de la respuesta
+    default: databricks-qwen3-next-80b-a3b-instruct
+
+# Sin dirección de cuenta: usa la del perfil (databricks bundle deploy -p <perfil>).
+targets:
+  propia:
+    default: true

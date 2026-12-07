@@ -13,7 +13,7 @@ resources:
       description: >-
         Reproduce como mensajes tipo Kafka los hitos reales de las citas de Gold (fecha entre desde y hasta, vacíos = todas)
         en bronze.eventos.kafka. Manual: envía eventos_por_ciclo mensajes cada intervalo_segundos durante duracion_minutos
-        y espera a que termine cada intervalo. Máximo 100 mensajes por segundo de intervalo.
+        y espera a que termine cada intervalo. Máximo 500 mensajes por segundo de intervalo.
       max_concurrent_runs: 1
       tags:
         sgh_project: sgh-databricks

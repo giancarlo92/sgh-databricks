@@ -97,6 +97,7 @@ La guía completa, con roles, más meses de datos y GitHub Actions, está en [De
 | [`lakehouse/transformations/`](lakehouse/transformations) | Bronze, Silver, Gold y eventos |
 | [`lakehouse/gobierno/`](lakehouse/gobierno/README.md) | Roles, máscaras y permisos |
 | [`lakehouse/predicciones/`](lakehouse/predicciones/README.md) | Pronósticos |
+| [`lakehouse/asistente/`](lakehouse/asistente/README.md) | Asistente del personal |
 | [`lakehouse/orquestacion/`](lakehouse/orquestacion/README.md) | El job que ejecuta todo en orden |
 | [`consumo/`](consumo/README.md) | Dashboards y Genie |
 | [`scripts/`](scripts) | Despliegue, configuración de GitHub y revisión de datos sensibles |
